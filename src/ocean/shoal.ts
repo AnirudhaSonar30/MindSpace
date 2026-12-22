@@ -45,12 +45,12 @@ export function shoal(time: { value: number }, wake: THREE.Vector3[], light?: Li
     void main(){
       vec3 p=position;body=p;
       float seed=instanceMatrix[3].x;
-      float beat=sin(seed*13.+time*4.7);
+      float beat=sin(seed*13.+time*.5*4.7);
       p.z+=.5*beat*pow(max(.0,.18-p.x),2.);
       p.x+=beat*min(0.,p.x+.25)*.22;
-      float yaw=.44*sin(seed*3.+time*.75);p.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*p.xz;
+      float yaw=.44*sin(seed*3.+time*.5*.75);p.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*p.xz;
       vec4 world=instanceMatrix*vec4(p,1.);
-      world.y+=.14*sin(world.x*.8+time*.39)+.045*sin(time+seed);
+      world.y+=.14*sin(world.x*.8+time*.5*.39)+.045*sin(time*.5+seed);
       vec4 mv=modelViewMatrix*world;
       vec4 center=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
       vec2 uv=.5+.5*center.xy/max(center.w,.01);
@@ -59,7 +59,7 @@ export function shoal(time: { value: number }, wake: THREE.Vector3[], light?: Li
         if(age<4.){
          vec2 delta=uv-wake[i].xy;
          float d=length(delta);
-         mv.xy+=delta/(.07+d)*sin(min(3.14,age*1.25))*exp(-12.*d*d-age*.62);
+         mv.xy+=.2*delta/(.07+d)*sin(min(3.14,age*1.25))*exp(-12.*d*d-age*.62);
         }
       }
       eye=mv.xyz;
@@ -80,7 +80,7 @@ export function shoal(time: { value: number }, wake: THREE.Vector3[], light?: Li
      hue+=vec3(.36,.23,.056)*(1.-smoothstep(-.58,-.34,body.x));
      hue*=.25+.75*smoothstep(.014,.03,length(body.xy-vec2(.37,.015)));
      gl_FragColor=vec4(mix(hue,vec3(.053,.49,.58),.64*smoothstep(3.,14.,distanceToEye)),
-        visibility*clamp(1.42-distanceToEye*.1,.12,.9));
+        visibility*smoothstep(3.,5.,distanceToEye)*clamp(1.42-distanceToEye*.1,.12,.9));
    }`,
   })
   const mesh = new THREE.InstancedMesh(
@@ -120,16 +120,12 @@ export function shoal(time: { value: number }, wake: THREE.Vector3[], light?: Li
   return {
     group: scans.group,
     prepare: scans.prepare,
-    update(depth: number, arrival: number) {
-      const visibility =
-        arrival *
-        THREE.MathUtils.smoothstep(depth, 0.56, 0.605) *
-        (1 - THREE.MathUtils.smoothstep(depth, 0.749, 0.79))
-      scans.update(visibility, depth)
+    update(visibility: number) {
+      scans.update(visibility)
       if (scans.ready) return
       group.visible = visibility > 0
       material.uniforms.visibility.value = visibility
-      mesh.position.x = ((time.value * 0.24 + 9) % 18) - 9
+      mesh.position.x = ((time.value * 0.12 + 9) % 18) - 9
       second.position.x = mesh.position.x - 18
       third.position.x = mesh.position.x + 18
       group.position.y = -0.18

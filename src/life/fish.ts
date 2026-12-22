@@ -45,7 +45,7 @@ async function specimens() {
 }
 
 const vertex = `
-uniform float time,approach;
+uniform float time;
 uniform vec3 wake[5],visitor;
 varying vec3 site,axis,rest;
 varying vec2 tex;
@@ -53,13 +53,13 @@ varying float tint;
 varying mat3 bent;
 // Hunters and prey share the same local clock, even after a seek.
 vec3 hunter(float a){
- return vec3(2.55*cos(a),-.18+.64*sin(2.*a+.7),-7.35+1.84*sin(a));
+ return vec3(2.55*cos(a),-.18+.64*sin(2.*a+.7),-7.35+1.1*sin(a));
 }
 vec3 path(float a,float r,float k){
  #if FLOW==1
    return vec3((1.72+r)*cos(a),-.22+.58*sin(a*2.+.48)+.57*r*sin(k),-7.6+(1.22+r)*sin(a)+.32*cos(k));
  #else
-   return vec3(6.5*sin(a),-.59+.53*cos(3.*a+k*.09)+r*.38,-7.9+3.25*cos(a)+.52*sin(k));
+   return vec3(6.5*sin(a),-.59+.53*cos(3.*a+k*.09)+r*.38,-7.9+1.35*cos(a)+.52*sin(k));
  #endif
 }
 void main(){
@@ -72,15 +72,15 @@ void main(){
  vec3 centre=seed;
  mat3 basis=mat3(instanceMatrix);
  #if FLOW>0
-   float pace=time*.39;
+   float pace=time*.195;
    #if FLOW==3
     float a=pace+float(gl_InstanceID)*2.094395;
     centre=hunter(a);
     vec3 ahead=normalize(hunter(a+.028)-centre);
     float size=.70;
    #else
-    float a=seed.x+time*(FLOW==1?.27:.118)*(.94+.12*id);
-    float k=seed.z+.47*time;
+    float a=seed.x+time*.5*(FLOW==1?.27:.118)*(.94+.12*id);
+    float k=seed.z+.235*time;
     centre=path(a,seed.y,k);
     vec3 ahead=normalize(path(a+.015,seed.y,k+.024)-centre);
     float size=FLOW==1?.19:.24;
@@ -97,7 +97,6 @@ void main(){
    vec3 lateral=normalize(cross(vec3(0.,1.,0.),ahead));
    basis=mat3(lateral,cross(ahead,lateral),ahead)*((.82+.36*fract(id*71.))*size);
  #endif
- centre.z-=approach;
  vec3 avoid=centre-visitor;
  centre+=avoid*exp(-dot(avoid,avoid)*1.65)*1.65;
  centre=(modelMatrix*vec4(centre,1.)).xyz;
@@ -114,15 +113,16 @@ void main(){
     steer+=(vec3(impulse,0.)*mat3(viewMatrix));
   }
  }
+ steer*=.18;
  centre+=steer;
  rest=position;tex=uv;
  #if !PIGMENT
  tex=position.zy;
  #endif
- float beat=time*(4.3+id*2.5)+id*41.;
+ float beat=time*.5*(4.3+id*2.5)+id*41.;
  float h=max(.0,.35-position.z);
  float phase=beat+position.z*5.8;
- float turn=.085*sin(time*.9+id*11.)+.63*dot(steer,normalize(basis[0]));
+ float turn=.085*sin(time*.45+id*11.)+.63*dot(steer,normalize(basis[0]));
  float slope=.19*h*(5.8*h*cos(phase)-2.*sin(phase))+turn;
  vec3 p=position;
  p.x+=.19*h*h*sin(phase)+turn*p.z;
@@ -161,7 +161,7 @@ export function fish(
   group.add(fallback)
   const coarse = matchMedia('(pointer:coarse)').matches
   const visitor = { value: new T.Vector3(100, 100, 100) },
-    approach = { value: 0 }
+    presence = { value: 0 }
   const staging = new T.Scene()
   const batches: T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>[] = []
   const matrix = new T.Matrix4(),
@@ -208,7 +208,7 @@ export function fish(
         if (value instanceof T.Texture) textures.add(value)
       const mat = skin(light!, item.material, name, vertex, far)
       mat.defines.FLOW = flow
-      Object.assign(mat.uniforms, { visitor, approach, wake: { value: wake } })
+      Object.assign(mat.uniforms, { visitor, presence, wake: { value: wake } })
       const mesh = new T.InstancedMesh(item.geometry, mat, count)
       mesh.frustumCulled = false
       if (flow) {
@@ -231,7 +231,7 @@ export function fish(
       batch('scad', coarse ? 79 : 121, 2, true)
       for (const [name, n, x, y, z, size] of residents) {
         const count = coarse ? Math.ceil(n * 0.76) : n
-        const near = batch(name, count + Number(name === 'wrasse'), 0, false)!,
+        const near = batch(name, count, 0, false)!,
           far = batch(name, count, 0, true)!
         const home = new T.Vector3(x, y, z)
         const fish = Array.from({ length: count }, (_, i) => ({
@@ -261,7 +261,7 @@ export function fish(
   type Resident = (typeof schools)[number]['fish'][number]
   const shortlist = new Array<Resident | undefined>(coarse ? 9 : 14)
   const view = new T.Matrix4()
-  function update(weight: number, depth = 0) {
+  function update(weight: number) {
     group.visible = weight > 0
     if (!ready || !group.visible) return
     const turtle = neighbour.get(time)
@@ -272,9 +272,9 @@ export function fish(
       turtle.updateWorldMatrix(true, false)
       visitor.value.setFromMatrixPosition(turtle.matrixWorld).applyMatrix4(inverse)
     } else visitor.value.set(100, 100, 100)
-    approach.value = (1 - weight) * 18
+    presence.value = weight
     if (ball) return
-    const t = time.value
+    const t = time.value * 0.5
     const reset = previous < 0 || Math.abs(t - previous) > 0.6
     const dt = reset ? 0 : Math.min(0.09, Math.max(0, t - previous))
     previous = t
@@ -296,7 +296,7 @@ export function fish(
           .set(
             span * cos(a) + 0.17 * sin(t * 0.46 + home.z),
             (graze ? 0.065 : cloud ? 0.29 : 0.16) * sin(1.6 * a),
-            0.44 * sin(a) + 0.19 * cos(f.phase * 7),
+            0.22 * sin(a) + 0.19 * cos(f.phase * 7),
           )
           .add(home)
         if (reset) {
@@ -318,7 +318,6 @@ export function fish(
         f.v.lerp(f.next, 1 - Math.exp(-dt * 3))
         f.p.addScaledVector(f.v, dt)
         diff.copy(f.p)
-        diff.z -= approach.value
         const distance = diff.distanceToSquared(eyeLocal)
         diff.applyMatrix4(view)
         const boost = f.detailed ? 1.12 : 1
@@ -354,40 +353,6 @@ export function fish(
         pose.updateMatrix()
         const mesh = f.detailed ? near : far
         mesh.setMatrixAt(mesh.count++, pose.matrix)
-      }
-      // A transverse pass in stop coordinates, with the same drift as the eye.
-      const pass = ((t + 10) % 20) - 10
-      if (name === 'wrasse' && Math.abs(pass) < 6 && depth > 0.6 && depth < 0.76) {
-        const side = Math.round(t / 20) % 2 ? 1 : -1
-        const travel = depth - 0.65
-        const drift = t * 0.235
-        const edge =
-          1 -
-          T.MathUtils.smoothstep(depth, 0.6, 0.612) *
-            (1 - T.MathUtils.smoothstep(depth, 0.745, 0.76))
-        pose.position.set(
-          0.34 * sin(drift) + side * 0.79 * pass,
-          -travel * 12 +
-            1.58 * Math.exp(-(((depth - 0.831) / 0.089) ** 2)) +
-            0.095 * sin(drift * 0.74) -
-            0.27 +
-            0.054 * sin(pass),
-          -travel * 7.7 -
-            3.55 * T.MathUtils.smoothstep(depth, 0.65, 1) +
-            0.31 * sin(drift * 0.63) -
-            1.04 -
-            0.09 * pass * pass -
-            12 * edge,
-        )
-        pose.rotation.set(
-          -0.05 * cos(pass),
-          side * (Math.PI / 2 + Math.atan((0.18 * pass) / 0.79)),
-          0.07,
-          'YXZ',
-        )
-        pose.scale.setScalar(0.32)
-        pose.updateMatrix()
-        near.setMatrixAt(near.count++, pose.matrix)
       }
       near.visible = near.count > 0
       far.visible = far.count > 0

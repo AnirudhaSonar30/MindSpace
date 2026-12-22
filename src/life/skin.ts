@@ -37,6 +37,7 @@ export function skin(
             : '$&',
         ) +
       `
+ uniform float presence;
  varying vec3 site,axis,rest;
  varying vec2 tex;
  varying float tint;
@@ -70,6 +71,9 @@ export function skin(
    return vec3(.026,.69,2.3)*night*zone*pin*flash*(1.-smoothstep(6.,13.,range));
  }
  void main(){
+   // Stable coverage preserves opaque depth and the water distance in alpha.
+   float cover=presence*smoothstep(3.,5.,distance(cameraPosition,site));
+   if(cover<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
    vec3 v=normalize(site-cameraPosition);
    #if SPECIES==4
     #if RELIEF

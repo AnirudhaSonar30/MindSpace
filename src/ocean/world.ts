@@ -41,7 +41,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const pieces = kit(time, night, deep)
   pieces.group.visible = false
   const grass = seagrass(time, night, deep, matchMedia('(pointer:coarse)').matches)
-  const at = new THREE.Vector3(), sight = new THREE.Vector3(), spot = new THREE.Vector3()
+  const at = new THREE.Vector3(), sight = new THREE.Vector3()
   // Past the coral channel, shadows are drawn for the stretch ahead of the eye,
   // from stand-ins that share the shapes of the open floor and the reef pieces.
   const follow = shadows(deep.uniforms, matchMedia('(pointer:coarse)').matches), FOLLOW = 0.665
@@ -90,17 +90,30 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   }
   let disposed = false
   let entered = Infinity, early = false, prepared: Promise<void> | undefined
-  const arrivals = new Map<number, number>()
-  // Starting a dive at any stop leaves a quiet interval before the shelf appears.
-  function encounter(id: number, depth: number, lo: number, hi: number, delay: number) {
-    if (depth <= lo || depth >= hi) {
-      arrivals.delete(id)
-      return 0
+  // Average directions on both sides of each stop, without moving the eye.
+  // The longer window anticipates the turn over the drop-off.
+  const smooth = THREE.MathUtils.smoothstep
+  const directions = Array.from({ length: 531 }, (_, i) => {
+    route(WAY_FROM + i / 1000, at, sight)
+    return facing(at, sight)
+  })
+  const course = directions.map((_, i) => {
+    const radius = Math.round(20 + 41 * smooth(i, 240, 340))
+    const sum = new THREE.Vector2()
+    for (let j = 1 - radius; j < radius; j++) {
+      const d = directions[THREE.MathUtils.clamp(i + j, 0, directions.length - 1)]
+      const w = (radius - Math.abs(j)) / (radius * radius)
+      sum.x += w * d.yaw
+      sum.y += w * d.pitch
     }
-    if (!arrivals.has(id)) arrivals.set(id, early && id === 1 ? time.value - 30 : Math.max(entered + delay, time.value))
-    return THREE.MathUtils.smoothstep(time.value - arrivals.get(id)!, 0, 6)
-  }
-  bloom.group.position.z = -5.1
+    return sum
+  })
+  const view = new THREE.Vector2(), target = new THREE.Vector2()
+  const presence = new Float32Array(7)
+  let last = -1, lastTime = -1
+  bloom.group.position.z = -10
+  spiral.school.position.z = -3
+  school.group.position.z = -5
   scene.add(bloom.group, school.group, ray.group, bed.group, pieces.group, grass.group)
   // Each animal is carried to where the long way meets it.
   const up = new THREE.Vector3(0, 1, 0), then = new THREE.Vector3()
@@ -172,14 +185,21 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       if (depth <= 0.02) {
         entered = Infinity
         early = false
-        arrivals.clear()
+        presence.fill(0)
+        last = -1
         return yaw
       }
       if (!Number.isFinite(entered)) entered = time.value
       // A static render (paused/reduced motion) must still contain the destination.
       const fixed = dt === 0
-      const arrival = (id: number, lo: number, hi: number, delay = 5, at = depth) =>
-        fixed ? 1 : encounter(id, at, lo, hi, delay)
+      const still = fixed && last === depth && lastTime === time.value
+      function arrival(id: number, d: number, start: number, full: number, leave: number, end: number, delay: number) {
+        const amount = smooth(d, start, full) * (1 - smooth(d, leave, end))
+        const want = fixed || (early && id === 1) || time.value >= entered + delay ? amount : 0
+        const old = presence[id]
+        if (!still) presence[id] = fixed ? want : old + THREE.MathUtils.clamp(want - old, -dt / 2, dt / 2)
+        return smooth(presence[id], 0, 1)
+      }
 
       camera.aspect = aspect
       // The visitor's pinch draws the lens in below the water too.
@@ -197,57 +217,17 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
           0.095 * Math.sin(drift * 0.74),
         travel * -7.7 - 3.55 * canyon + 0.31 * Math.sin(drift * 0.63),
       )
-      const lookDown =
-        0.39 * Math.exp(-(((depth - 0.555) / 0.073) ** 2)) +
-        0.36 * Math.exp(-(((depth - 0.784) / 0.068) ** 2))
-      const seen = (name: keyof typeof meetings) => met(meetings[name], depth)
-      dust.update(seen('dust'), height)
-      bed.update(depth, camera.position, dt, aspect)
-      bloom.update(seen('bloom'), aspect, arrival(5, 0.834, 1.1, 5, seen('bloom')))
-      spiral.update(seen('spiral'), arrival(2, 0.57, 0.77, 4, seen('spiral')))
-      school.update(seen('school'), arrival(6, 0.56, 0.79, 7, seen('school')))
-      pod.update(seen('pod'), aspect, arrival(4, 0.73, 0.92, 5, seen('pod')))
-      visitor.update(depth, aspect, arrival(1, 0.51, 0.615))
-      ray.update(seen('ray'), aspect, arrival(3, 0.607, 0.747, 8, seen('ray')))
-      // Narrow screens need a moving composition. Ease the camera's gaze
-      // from one animal to the next without cancelling a deliberate pan.
-      const portrait = 1 - THREE.MathUtils.smoothstep(aspect, 0.43, 1.16)
-      const bearing = (object: THREE.Object3D) => {
-        const target = object.position
-        return Math.atan2(camera.position.x - target.x, Math.max(1, camera.position.z - target.z))
-      }
-      const weight = (centre: number, width: number) =>
-        1 - THREE.MathUtils.smoothstep(Math.abs(depth - centre), 0.01, width)
-      const tracking =
-        weight(0.555, 0.067) * bearing(visitor.mesh) * 0.64 +
-        weight(0.658, 0.091) * bearing(ray.group) * 0.72 +
-        weight(0.834, 0.106) * bearing(pod.group.children[0]) * 0.93
-      let angle = yaw + gaze.x * 0.067 - 0.045 * Math.sin(canyon * 6.28) + portrait * tracking
-      camera.rotation.set(-gaze.y * 0.07 - lookDown, angle, 0)
-      // Past the channel the long way of the dive leads.
-      const onward = THREE.MathUtils.smoothstep(depth, WAY_FROM, WAY_FROM + 0.02)
+      const onward = smooth(depth, WAY_FROM, WAY_FROM + 0.02)
+      const index = THREE.MathUtils.clamp((depth - WAY_FROM) * 1000, 0, course.length - 1)
+      target.lerpVectors(course[Math.floor(index)], course[Math.ceil(index)], index % 1)
       if (onward > 0) {
         route(depth, at, sight)
-        const turn = facing(at, sight)
         at.x += gaze.x * 0.45 + 0.22 * Math.sin(drift)
         at.y += gaze.y * 0.2 + 0.07 * Math.sin(drift * 0.74)
         at.z += 0.2 * Math.sin(drift * 0.63)
         camera.position.lerp(at, onward)
-        angle = THREE.MathUtils.lerp(angle, turn.yaw + yaw + gaze.x * 0.067, onward)
-        // On narrow screens the eye turns and tilts part of the way to the manta, then to the whales.
-        let tilt = THREE.MathUtils.lerp(camera.rotation.x, turn.pitch - gaze.y * 0.07, onward)
-        const follow = (object: THREE.Object3D, share: number) => {
-          if (share <= 0) return
-          object.getWorldPosition(spot).sub(camera.position)
-          const d = Math.atan2(-spot.x, -spot.z) - angle
-          angle += share * Math.atan2(Math.sin(d), Math.cos(d))
-          tilt += share * (Math.asin(THREE.MathUtils.clamp(spot.y / Math.max(spot.length(), 1e-3), -1, 1)) - tilt)
-        }
-        follow(visitor.mesh, portrait * onward * weight(0.555, 0.067) * 0.64)
-        follow(ray.group, portrait * onward * weight(0.765, 0.045) * 0.7)
-        follow(pod.group.children[0], portrait * onward * weight(0.925, 0.06) * 0.75)
-        camera.rotation.set(tilt, angle, 0)
       }
+      camera.rotation.set(target.y - gaze.y * 0.07, yaw + target.x + gaze.x * 0.067, 0)
       // Near the surface the two worlds share one eye.
       if (pose && pose.hold > 0) {
         const k = pose.hold, mix = THREE.MathUtils.lerp
@@ -255,9 +235,35 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         camera.rotation.set(mix(camera.rotation.x, pose.pitch, k), mix(camera.rotation.y, pose.yaw, k), pose.roll * k)
         camera.fov = mix(lens, pose.fov, k)
       }
+      // Damp the automatic framing only. A deliberate pan stays under direct control.
+      target.set(camera.rotation.y - yaw, camera.rotation.x)
+      if (last < WAY_FROM || depth <= WAY_FROM || (fixed && !still)) view.copy(target)
+      else {
+        target.sub(view)
+        target.multiplyScalar(1 - Math.exp(-dt * 4)).clampLength(0, dt * Math.PI / 30)
+        view.add(target)
+      }
+      lastTime = time.value
+      last = depth
+      // On a fast return, hand any remaining lag back gradually before the waterline.
+      const join = smooth(depth, WAY_FROM, 0.62)
+      camera.rotation.set(
+        THREE.MathUtils.lerp(camera.rotation.x, view.y, join),
+        THREE.MathUtils.lerp(camera.rotation.y, view.x + yaw, join),
+        camera.rotation.z,
+      )
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
-      return angle
+      const seen = (name: keyof typeof meetings) => met(meetings[name], depth)
+      dust.update(seen('dust'), height)
+      bed.update(depth, camera.position, dt, aspect)
+      visitor.update(aspect, arrival(1, depth, 0.51, 0.55, 0.576, 0.615, 5))
+      school.update(arrival(6, seen('school'), 0.56, 0.605, 0.749, 0.79, 7))
+      spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
+      ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))
+      pod.update(aspect, arrival(4, seen('pod'), 0.77, 0.81, 0.855, 0.92, 5))
+      bloom.update(aspect, arrival(5, seen('bloom'), 0.834, 0.968, 1.1, 1.2, 5))
+      return camera.rotation.y
     },
     render(renderer: THREE.WebGLRenderer) {
       renderer.render(scene, camera)

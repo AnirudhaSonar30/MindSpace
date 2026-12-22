@@ -29,8 +29,8 @@ export function current(time: { value: number }, wake: THREE.Vector3[], light?: 
  void main(){
  float key=fract(position.x*97.12);
  float size=.00015+.00285*key*key;
- float turn=position.z*9.+time*(.31+key*.68);
- vec3 p=position+vec3(.18*sin(turn*.46),-time*(.014+.03*key),.12*cos(turn*.6));
+ float turn=position.z*9.+time*.5*(.31+key*.68);
+ vec3 p=position+vec3(.18*sin(turn*.46),-time*.5*(.014+.03*key),.12*cos(turn*.6));
  vec3 span=vec3(12.,10.,16.);
  p=mod(p-cameraPosition+span*.5,span)-span*.5;
  float way=max(.01,length(p));
@@ -45,7 +45,7 @@ export function current(time: { value: number }, wake: THREE.Vector3[], light?: 
    vec2 delta=screen-wake[i].xy;
    float r=length(delta);
    float hit=exp(-51.*r*r)*(1.-smoothstep(.12,2.,age));
-   clip.xy+=vec2(-delta.y,delta.x)*hit*d*sin(age*1.57);
+   clip.xy+=vec2(-delta.y,delta.x)*.3*hit*d*sin(age*1.57);
    response+=hit;
   }
  }
@@ -54,7 +54,7 @@ export function current(time: { value: number }, wake: THREE.Vector3[], light?: 
  float px=size*height*.5*projectionMatrix[1][1]/d;
  gl_PointSize=clamp(px+blur*17.+flash*2.4,1.,32.);
  float density=mix(.022,.6,max(fade,night));
- float alpha=(density*(.3+.7*key)*min(1.,px+.29)+flash)*smoothstep(.075,.29,d)*(1.-smoothstep(4.,6.,way));
+ float alpha=(density*(.3+.7*key)*min(1.,px+.29)+flash)*smoothstep(.8,2.,d)*(1.-smoothstep(4.,6.,way));
  flake=vec4(turn,key,blur,alpha);
  hue=(high*.59+beam*.13+lamplight(p/way,way)*.18)*(.55+.37*abs(cos(turn)))+flash*vec3(.01,.67,2.4);
  gl_Position=clip;

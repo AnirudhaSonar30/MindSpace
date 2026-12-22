@@ -27,24 +27,26 @@ export function baitball(time: { value: number }, wake: THREE.Vector3[], light?:
     vertexShader: `
     uniform float time;
     uniform vec3 wake[5];
-    varying float flash,tint;
+    varying float flash,tint,range;
     vec3 path(float a,float strand,float radius){
-      float r=3.25+.52*sin(3.*a+time*.27)+radius*cos(strand);
+      float r=3.25+.52*sin(3.*a+time*.135)+radius*cos(strand);
       return vec3(r*cos(a),.26+1.13*sin(a*2.+.7)+.61*cos(a)+radius*sin(strand),-8.48+.73*r*sin(a));
     }
     void main(){
+      float slow=time*.5;
       vec3 seed=instanceMatrix[3].xyz;
-      float a=seed.x+time*(.215+.037*seed.y);
-      float strand=seed.z+.71*a+time*.2;
+      float a=seed.x+slow*(.215+.037*seed.y);
+      float strand=seed.z+.71*a+slow*.2;
       vec3 centre=path(a,strand,seed.y);
       vec3 forward=normalize(path(a+.018,strand+.013,seed.y)-centre);
       vec3 right=normalize(cross(forward,vec3(0.,1.,0.)));
       vec3 up=cross(right,forward);
-      float beat=sin(time*8.+seed.z*69.);
+      float beat=sin(slow*8.+seed.z*69.);
       vec3 p=position;
       p.z+=.4*beat*pow(max(0.,.14-p.x),2.);
       vec3 vertex=centre+(.093+.116*fract(seed.z*47.))*(p.x*forward+p.y*up+p.z*right);
       vec4 mv=modelViewMatrix*vec4(vertex,1.);
+      range=length(mv.xyz);
       vec4 focus=projectionMatrix*modelViewMatrix*vec4(centre,1.);
       vec2 st=.5+.5*focus.xy/max(.1,focus.w);
       for(int i=0;i<5;i++){
@@ -52,7 +54,7 @@ export function baitball(time: { value: number }, wake: THREE.Vector3[], light?:
         if(age<4.){
           vec2 d=st-wake[i].xy;
           float len=length(d);
-          mv.xy+=d/(len+.04)*exp(-16.*len*len-.74*age)*sin(min(age*1.6,3.14));
+          mv.xy+=.2*d/(len+.04)*exp(-16.*len*len-.74*age)*sin(min(age*1.6,3.14));
         }
       }
       float glint=dot(right,normalize(vec3(.3,.24,1.)))+.14*beat;
@@ -61,11 +63,11 @@ export function baitball(time: { value: number }, wake: THREE.Vector3[], light?:
       gl_Position=projectionMatrix*mv;
     }`,
     fragmentShader: `
-      varying float flash,tint;
+      varying float flash,tint,range;
       uniform float strength;
       void main(){
         vec3 silver=mix(vec3(.12,.32,.39),vec3(.75,.99,1.),flash)*tint;
-        gl_FragColor=vec4(silver,strength*(.59+.31*flash));
+        gl_FragColor=vec4(silver,strength*smoothstep(3.,5.,range)*(.59+.31*flash));
       }`,
   })
   material.forceSinglePass = true
@@ -92,11 +94,7 @@ export function baitball(time: { value: number }, wake: THREE.Vector3[], light?:
   return {
     school: scans.group,
     prepare: scans.prepare,
-    update(depth: number, arrival: number) {
-      const weight =
-        arrival *
-        THREE.MathUtils.smoothstep(depth, 0.57, 0.634) *
-        (1 - THREE.MathUtils.smoothstep(depth, 0.724, 0.769))
+    update(weight: number) {
       scans.update(weight)
       if (scans.ready) return
       school.visible = weight > 0

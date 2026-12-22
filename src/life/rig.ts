@@ -15,6 +15,7 @@ export function rig(
   scales: number[],
   centre: T.Vector3,
 ) {
+  const presence = { value: 0 }
   let disposed = false,
     promise: Promise<void> | undefined
   const mixers: T.AnimationMixer[] = [],
@@ -37,6 +38,7 @@ export function rig(
       }
       o.frustumCulled = false
       o.material = skin(light, old, name, rigVertex)
+      o.material.uniforms.presence = presence
       resources.add(o.material)
     })
     for (let i = 0; i < owners.length; i++) {
@@ -80,6 +82,7 @@ export function rig(
     mixers.forEach((m) => m.stopAllAction())
   }
   return {
+    presence,
     roots,
     mixers,
     prepare(renderer: T.WebGLRenderer, camera: T.Camera) {

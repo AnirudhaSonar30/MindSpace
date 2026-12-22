@@ -128,7 +128,7 @@ export function whales(time: CameraTime, light?: Light) {
     'whale',
     light,
     [mother, calf],
-    [14 / 12.03, 5.5 / 12.03],
+    [7 / 12.03, 2.75 / 12.03],
     new THREE.Vector3(0, 0, -0.34),
   )
   const swim = course([
@@ -149,22 +149,19 @@ export function whales(time: CameraTime, light?: Light) {
     group,
     prepare: model.prepare,
     dispose: model.dispose,
-    update(depth: number, aspect: number, arrival: number) {
-      const weight =
-        arrival *
-        THREE.MathUtils.smoothstep(depth, 0.77, 0.81) *
-        (1 - THREE.MathUtils.smoothstep(depth, 0.855, 0.92))
+    update(aspect: number, weight: number) {
+      model.presence.value = weight
       group.visible = weight > 0
       if (!group.visible) return
-      const t = time.value - 30
+      const t = time.value * 0.5 - 30
       // A measured pass with the longest glide broadside to the viewer.
       const lap = t / 150
       swim(mother, lap - 0.125 * Math.sin(2 * Math.PI * lap), 0.14)
-      mother.position.z -= Math.max(0, 16.5 / (1.06 * aspect) - 11) + 24 * (1 - weight)
+      mother.position.z -= 9 + Math.max(0, 6 / aspect - 5)
       const tuck = Math.pow(0.5 + 0.5 * Math.cos(((t - 5) * Math.PI) / 75), 48)
       flank
         .set(-2.7 + 0.68 * tuck, -1.74 + 0.58 * tuck, -2.55 + 0.37 * Math.sin(t * 0.19))
-        .applyQuaternion(mother.quaternion)
+        .multiplyScalar(0.6).applyQuaternion(mother.quaternion)
       calf.position.copy(mother.position).add(flank)
       calf.rotation.copy(mother.rotation)
       calf.rotation.z += 0.34 * tuck

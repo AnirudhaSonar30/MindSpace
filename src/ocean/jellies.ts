@@ -192,7 +192,7 @@ void main(){
 export function jellies(time: CameraTime, light?: Light) {
   const group = new T.Group()
   const shapes = [0, 1, 2].map(anatomy)
-  // Local metres. The world supplies the -5.1 m group offset.
+  const drift = { value: 0 }
   const places = [
     [0, 0.19, -3.9, -2.66, 0.45, 3.78],
     [1, -0.68, -3.88, -3.13, 0.32, 3.3],
@@ -210,9 +210,9 @@ export function jellies(time: CameraTime, light?: Light) {
       defines: { KIND: kind },
       uniforms: {
         ...light,
-        time,
+        time: drift,
         period: { value: period },
-        diameter: { value: diameter },
+        diameter: { value: diameter * 0.66 },
         seed: { value: i * 0.381 },
         strength: { value: 0 },
       },
@@ -234,18 +234,18 @@ export function jellies(time: CameraTime, light?: Light) {
   })
   return {
     group,
-    update(depth: number, aspect: number, arrival: number) {
-      const fade = T.MathUtils.smoothstep(depth, 0.834, 0.968) * arrival
+    update(aspect: number, fade: number) {
       group.visible = fade > 0 && !!light
       if (!group.visible) return
+      drift.value = time.value * 0.42
       const narrow = 1 - T.MathUtils.smoothstep(aspect, 0.45, 1.45)
       for (let i = 0; i < animals.length; i++) {
         const mesh = animals[i],
           place = places[i]
-        if (place[0] === 1) mesh.rotation.x = 0.96 * Math.sin(i * 2.34 + time.value * 0.17)
+        if (place[0] === 1) mesh.rotation.x = 0.96 * Math.sin(i * 2.34 + drift.value * 0.17)
         mesh.position.x = place[1] * (1 - 0.62 * narrow)
-        mesh.position.z = place[3] - 4 * (1 - fade) - 0.49 * narrow
-        mesh.material.uniforms.strength.value = fade
+        mesh.position.z = place[3] - 0.49 * narrow
+        mesh.material.uniforms.strength.value = fade * 0.55
       }
     },
     dispose() {

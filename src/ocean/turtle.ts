@@ -17,10 +17,10 @@ export function turtle(time: CameraTime, light?: Light) {
     [
       [0, 0.48, -0.94],
       [1.12, 0.3, -1.42],
-      [1.29, 0.04, -3.25],
-      [0.58, -0.45, -5.16],
-      [-0.88, -0.37, -4.86],
-      [-1.31, 0.02, -3.17],
+      [2.1, 0.04, -2.1],
+      [0.58, -0.45, -3.16],
+      [-0.88, -0.37, -3.06],
+      [-2.1, 0.02, -2.1],
       [-1.03, 0.34, -1.51],
     ].map((p) => new T.Vector3(...p)),
     true,
@@ -28,11 +28,11 @@ export function turtle(time: CameraTime, light?: Light) {
   const before = new T.Vector3(),
     after = new T.Vector3(),
     direction = new T.Vector3()
-  function update(depth: number, aspect: number, arrival: number) {
-    const visible = arrival * smooth(depth, 0.51, 0.55) * (1 - smooth(depth, 0.576, 0.615))
+  function update(aspect: number, visible: number) {
+    model.presence.value = visible
     mesh.visible = visible > 0
     if (!mesh.visible) return
-    const t = time.value - 51.6
+    const t = time.value * 0.5 - 51.6
     const cycle = t / 19.8
     const u = cycle + 0.009 * sin(4 * PI * cycle)
     path.getPoint(u - Math.floor(u), mesh.position)
@@ -50,8 +50,8 @@ export function turtle(time: CameraTime, light?: Light) {
     )
     const narrow = 1 - smooth(aspect, 0.43, 1.16)
     mesh.position.x *= 1 - 0.29 * narrow
-    mesh.position.z -= 0.08 + 2.85 * narrow + 9 * (1 - visible)
-    mesh.position.y -= 0.78 * narrow
+    mesh.position.z -= 5.6 + narrow
+    mesh.position.y -= 0.64 + 0.22 * narrow
     if (!model.mixers.length) return
     if (!joints.length)
       model.roots[0].traverse((o) => {
