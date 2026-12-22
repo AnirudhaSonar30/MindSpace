@@ -9,7 +9,7 @@ import { paperVessel } from './paper/boat'
 import { passage } from './ocean/passage'
 import { wakeField } from './ocean/wake'
 import { lens } from './ocean/lens'
-import { lookout } from './ocean/look'
+import { lookout, narrow } from './ocean/look'
 import { world as reefWorld } from './ocean/world'
 import { genesis, LANDFALL, LENGTH } from './ocean/genesis'
 import { planet } from './ocean/planet'
@@ -160,7 +160,7 @@ export function ocean(
     const aspect = resolution.x / resolution.y, tall = 1 - smoothstep(aspect, 0.6, 1.35)
     const way = descent(depth.value), fly = controls.flight.value
     const settle = (1 - smoothstep(since, 0.4, 9)) ** 2
-    camera.fov = THREE.MathUtils.lerp(46 + 13 * tall, 56, way.wide) + zoom
+    camera.fov = narrow(THREE.MathUtils.lerp(46 + 13 * tall, 56, way.wide) + zoom, controls.zoom)
     const x = controls.offset.x + 0.5 * gaze.x + 0.16 * Math.sin(0.21 * time.value)
     const z = -controls.offset.y - depth.value * 7.7
     const swellHeight = above.field.height(x, z)
@@ -249,7 +249,7 @@ export function ocean(
     deep.uniforms.shift.value.set(x, z - REEF_Z)
     marine.frame(d, aspect, dt, controls.yaw.value, h, {
       x: camera.position.x - x, y: camera.position.y + SEA, z: camera.position.z - z + REEF_Z,
-      pitch: camera.rotation.x, yaw: camera.rotation.y, roll: camera.rotation.z, fov: camera.fov, hold: 1 - smoothstep(d, 0.47, 0.57),
+      pitch: camera.rotation.x, yaw: camera.rotation.y, roll: camera.rotation.z, fov: camera.fov, hold: 1 - smoothstep(d, 0.47, 0.57), zoom: controls.zoom,
     })
     deep.update(renderer, wet)
     if (wet) marine.cast(renderer)

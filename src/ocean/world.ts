@@ -13,9 +13,10 @@ import { jellies } from './jellies'
 import { shoal } from './shoal'
 import type { water } from '../deep/water'
 import { compile, rehearse, type Pause } from './gentle'
+import { narrow } from './look'
 
 // Where the surface camera is, in the reef's coordinates, and how firmly it leads.
-export type Pose = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; fov: number; hold: number }
+export type Pose = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; fov: number; hold: number; zoom?: number }
 // Older materials were painted for the screen. This turns their colour back into light.
 const relight = /* glsl */ `
 vec3 unfilm(vec3 c){c=pow(clamp(c,0.,.985),vec3(2.2));vec3 a=2.51-2.43*c,b=.03-.59*c;return (-b+sqrt(b*b+.56*a*c))/(2.*a)/.72;}
@@ -159,7 +160,9 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         fixed ? 1 : encounter(id, at, lo, hi, delay)
 
       camera.aspect = aspect
-      camera.fov = 56
+      // The visitor's pinch draws the lens in below the water too.
+      const lens = narrow(56, pose?.zoom ?? 1)
+      camera.fov = lens
       gaze.lerp(aim, 1 - Math.exp(-dt * 2.1))
       const travel = depth - 0.65
       const canyon = THREE.MathUtils.smoothstep(depth, 0.65, 1)
@@ -228,7 +231,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         const k = pose.hold, mix = THREE.MathUtils.lerp
         camera.position.set(mix(camera.position.x, pose.x, k), mix(camera.position.y, pose.y, k), mix(camera.position.z, pose.z, k))
         camera.rotation.set(mix(camera.rotation.x, pose.pitch, k), mix(camera.rotation.y, pose.yaw, k), pose.roll * k)
-        camera.fov = mix(56, pose.fov, k)
+        camera.fov = mix(lens, pose.fov, k)
       }
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()

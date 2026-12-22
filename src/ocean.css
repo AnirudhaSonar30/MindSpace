@@ -828,8 +828,9 @@ main[data-ready='false'] > :not(.loader, canvas) {
     opacity: 1;
   }
 }
+/* A pinch on the sea draws the camera's lens in, so the page itself does not zoom there. */
 canvas {
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
   cursor: grab;
 }
 canvas[data-looking='true'] {
@@ -1093,9 +1094,6 @@ body:has([data-gliding='true']) {
   white-space: nowrap;
   pointer-events: none;
 }
-.touchHint {
-  display: none;
-}
 .altitude {
   display: flex;
   bottom: var(--bottom);
@@ -1115,9 +1113,6 @@ body:has([data-gliding='true']) {
   pointer-events: none;
 }
 @media (pointer: coarse) {
-  .touchHint {
-    display: block;
-  }
   .wheelHint {
     display: none;
   }

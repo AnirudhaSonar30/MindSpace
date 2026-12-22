@@ -1,7 +1,16 @@
 import * as THREE from 'three'
 
+// The closest the lens draws in, and the glide's resting and fastest pace (m/s).
+const NEAREST = 2.6,
+  CRUISE = 3,
+  FASTEST = 16
+// A vertical field of view, drawn in by a zoom factor.
+export const narrow = (fov: number, zoom: number) =>
+  (360 / Math.PI) * Math.atan(Math.tan((fov * Math.PI) / 360) / zoom)
+
 // The regular view keeps native vertical scrolling. In free glide the
 // camera travels through the wave field and drag controls both axes.
+// Everywhere, a pinch draws the lens in.
 export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
   const { clamp, damp } = THREE.MathUtils
   const yaw = { value: 0 },
@@ -13,7 +22,10 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     targetPitch = 0,
     rise = 0,
     altitude = 0,
-    speed = 0
+    speed = 0,
+    cruise = CRUISE,
+    zoom = 1,
+    zoomTo = 1
   let active: number | null = null,
     moved = false,
     flying = false
@@ -24,8 +36,32 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     dx = 0,
     dy = 0
   const held = new Set<string>()
+  // Two fingers on the sea draw the lens in or out instead of turning the view.
+  const fingers = new Map<number, { x: number; y: number }>()
+  let pinch = 0,
+    pinchAt = 1,
+    gesture = false,
+    gestureAt = 1
+  const spread = () => {
+    const [a, b] = fingers.values()
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+  const draw = (value: number) => {
+    zoomTo = clamp(value, 1, NEAREST)
+  }
   function down(e: PointerEvent) {
-    if (paused() || !e.isPrimary || e.button !== 0) return
+    if (paused()) return
+    if (e.pointerType === 'touch') {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (fingers.size === 2) {
+        release()
+        pinch = Math.max(spread(), 1)
+        pinchAt = zoomTo
+        canvas.setPointerCapture(e.pointerId)
+        return
+      }
+    }
+    if (!e.isPrimary || e.button !== 0) return
     px = e.clientX
     py = e.clientY
     start = angle
@@ -36,17 +72,27 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
   }
   function move(e: PointerEvent) {
     if (paused()) return
+    const finger = fingers.get(e.pointerId)
+    if (finger) {
+      finger.x = e.clientX
+      finger.y = e.clientY
+      if (pinch > 0 && fingers.size >= 2) {
+        draw((pinchAt * spread()) / pinch)
+        return
+      }
+    }
     if (active !== e.pointerId) {
       if (e.pointerType === 'mouse' && flying) {
-        dx = 0.5 - e.clientX / innerWidth
-        dy = 0.5 - e.clientY / innerHeight
+        dx = (0.5 - e.clientX / innerWidth) / zoom
+        dy = (0.5 - e.clientY / innerHeight) / zoom
       }
       return
     }
-    const x = e.clientX - px,
-      y = e.clientY - py
-    if (Math.abs(x) > 4 || Math.abs(y) > 4) moved = true
+    if (Math.abs(e.clientX - px) > 4 || Math.abs(e.clientY - py) > 4) moved = true
     if (!moved) return
+    // Drawn in, the same drag turns the view less.
+    const x = (e.clientX - px) / zoom,
+      y = (e.clientY - py) / zoom
     dx = dy = 0
     angle = flying
       ? start + (x * 2.5) / innerWidth
@@ -64,6 +110,8 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     dx = dy = 0
   }
   function finish(e: PointerEvent) {
+    fingers.delete(e.pointerId)
+    if (fingers.size < 2) pinch = 0
     if (active === e.pointerId) release()
   }
   function leave() {
@@ -73,6 +121,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     yaw.value = Math.atan2(Math.sin(yaw.value), Math.cos(yaw.value))
     angle = targetPitch = dx = dy = 0
     rise = 0
+    zoomTo = 1
     held.clear()
   }
   function keys(e: KeyboardEvent) {
@@ -93,9 +142,20 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     const name = e.key.toLowerCase()
     if (
       flying &&
-      ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd', 'q', 'e'].includes(
-        name,
-      )
+      [
+        'arrowleft',
+        'arrowright',
+        'arrowup',
+        'arrowdown',
+        'w',
+        'a',
+        's',
+        'd',
+        'q',
+        'e',
+        'r',
+        'f',
+      ].includes(name)
     ) {
       held.add(name)
       e.preventDefault()
@@ -116,9 +176,33 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     }
   }
   function wheel(e: WheelEvent) {
-    if (!flying || e.ctrlKey) return
+    // A trackpad pinch arrives as a wheel with ctrl held. Over the sea it draws
+    // the lens in; over text it is left to the browser, which enlarges the page.
+    if (e.ctrlKey) {
+      if (paused() || gesture || e.target !== canvas) return
+      e.preventDefault()
+      draw(zoomTo * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.01)))
+      return
+    }
+    if (!flying) return
     e.preventDefault()
-    rise = clamp(rise - e.deltaY * (e.deltaMode === 1 ? 0.054 : 0.003), -0.45, 2.35)
+    // In free glide, scrolling on carries the eye faster; scrolling back slows it.
+    cruise = clamp(cruise + e.deltaY * (e.deltaMode === 1 ? 0.25 : 0.008), 0, FASTEST)
+  }
+  // Safari reports a trackpad pinch as a gesture with its own scale.
+  type Gesture = Event & { scale: number }
+  function gestureStart(e: Event) {
+    e.preventDefault()
+    gesture = true
+    gestureAt = zoomTo
+  }
+  function gestureChange(e: Event) {
+    e.preventDefault()
+    if (!paused() && fingers.size < 2) draw(gestureAt * (e as Gesture).scale)
+  }
+  function gestureEnd(e: Event) {
+    e.preventDefault()
+    gesture = false
   }
   canvas.addEventListener('pointerdown', down)
   canvas.addEventListener('pointermove', move)
@@ -126,6 +210,9 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
   canvas.addEventListener('pointercancel', finish)
   canvas.addEventListener('pointerleave', leave)
   canvas.addEventListener('click', click, true)
+  canvas.addEventListener('gesturestart', gestureStart)
+  canvas.addEventListener('gesturechange', gestureChange)
+  canvas.addEventListener('gestureend', gestureEnd)
   window.addEventListener('keydown', keys)
   window.addEventListener('keyup', up)
   window.addEventListener('blur', blur)
@@ -139,6 +226,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     center,
     glide(value: boolean) {
       flying = value
+      cruise = CRUISE
       center()
       release()
     },
@@ -151,11 +239,19 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     get altitude() {
       return altitude
     },
+    // How far the lens is drawn in: 1 is the plain view.
+    get zoom() {
+      return zoom
+    },
     update(dt: number) {
       const steering = pressed('arrowleft', 'a') - pressed('arrowright', 'd')
-      const lift = pressed('arrowup', 'w') - pressed('arrowdown', 's')
-      if (flying) angle += dt * steering * 0.91
-      targetPitch = clamp(targetPitch + dt * lift * 0.48, -0.235, 0.59)
+      const onward = pressed('arrowup', 'w') - pressed('arrowdown', 's')
+      const look = pressed('r') - pressed('f')
+      if (flying) {
+        angle += (dt * steering * 0.91) / zoom
+        cruise = clamp(cruise + dt * onward * 5, 0, FASTEST)
+      }
+      targetPitch = clamp(targetPitch + (dt * look * 0.48) / zoom, -0.235, 0.59)
       rise = clamp(rise + dt * (pressed('e') - pressed('q')) * 1.27, -0.45, 2.35)
       const target = angle + dx * 0.58
       bank.value = damp(bank.value, clamp((target - yaw.value) * 0.16, -0.051, 0.051), 3.5, dt)
@@ -163,7 +259,9 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
       pitch = damp(pitch, targetPitch - dy * 0.35, 4.3, dt)
       flight.value = damp(flight.value, flying ? 1 : 0, 1.7, dt)
       altitude = damp(altitude, rise, 2.4, dt)
-      speed = damp(speed, flying ? 2.4 + Math.max(0, rise) ** 2 * 5.5 : 0, 1.1, dt)
+      // The lens eases in and out evenly at every strength.
+      zoom = Math.exp(damp(Math.log(zoom), Math.log(zoomTo), 5, dt))
+      speed = damp(speed, flying ? cruise + Math.max(0, rise) ** 2 * 5.5 : 0, 1.1, dt)
       offset.x -= Math.sin(yaw.value) * speed * dt
       offset.y += Math.cos(yaw.value) * speed * dt
     },
@@ -174,6 +272,9 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
       canvas.removeEventListener('pointercancel', finish)
       canvas.removeEventListener('pointerleave', leave)
       canvas.removeEventListener('click', click, true)
+      canvas.removeEventListener('gesturestart', gestureStart)
+      canvas.removeEventListener('gesturechange', gestureChange)
+      canvas.removeEventListener('gestureend', gestureEnd)
       window.removeEventListener('keydown', keys)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)

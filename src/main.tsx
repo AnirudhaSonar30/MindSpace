@@ -234,6 +234,8 @@ export function Sanctuary() {
     // A stray nudge should not end it. A deliberate push does.
     let push = 0, finger = 0
     const impatient = (e: WheelEvent | TouchEvent) => {
+      // A pinch is not a push.
+      if (e instanceof WheelEvent ? e.ctrlKey : e.touches.length > 1) return
       if (e instanceof WheelEvent) push += Math.abs(e.deltaY)
       else {
         const y = e.touches[0].clientY
@@ -360,7 +362,9 @@ export function Sanctuary() {
       previous = now
       frame = requestAnimationFrame(advance)
     }
-    function cancel() {
+    function cancel(event?: WheelEvent | TouchEvent) {
+      // A pinch draws the lens in; it does not end the drift.
+      if (event && (event instanceof WheelEvent ? event.ctrlKey : event.touches.length > 1)) return
       hide(false)
       drift(false)
     }
@@ -758,8 +762,8 @@ export function Sanctuary() {
           </button>
           <div className="guidance">
             <span>Drag to look around</span>
-            <span className="wheelHint">Scroll to change height</span>
-            <span className="touchHint">Use + and − to change height</span>
+            <span className="wheelHint">Scroll or ↑ ↓ to change speed</span>
+            <span>Use + and − to change height</span>
           </div>
           <div className="conditions">
             <MotionButton paused={paused} onPause={() => pause(!paused)} />
