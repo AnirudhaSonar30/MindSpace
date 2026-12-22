@@ -67,9 +67,10 @@ export function reef(time: { value: number }, night: { value: number }, wake: TH
     trash.push(look, mesh.geometry)
     return mesh
   }
+  const pictures: Promise<unknown>[] = []
   function image(name: string) {
     const map = new THREE.Texture()
-    void picture(base + name, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }, map).catch(() => {})
+    pictures.push(picture(base + name, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }, map).catch(() => {}))
     trash.push(map)
     return map
   }
@@ -280,7 +281,7 @@ export function reef(time: { value: number }, night: { value: number }, wake: TH
     })
     sorted.set(99, 0, 0)
   }
-  const planted = plant().catch((e) => console.warn('The coral scans could not be loaded', e))
+  const planted = Promise.all([...pictures, plant().catch((e) => console.warn('The coral scans could not be loaded', e))])
 
   // Nearby corals use the detailed scan, the rest a lighter one.
   function arrange(eye: THREE.Vector3, everything = false) {
@@ -302,6 +303,7 @@ export function reef(time: { value: number }, night: { value: number }, wake: TH
   }
   return {
     group, planted, floor,
+    precompile: (renderer: THREE.WebGLRenderer) => shade.precompile(renderer, group),
     ready: () => colonies.length > 0,
     update(value: number, eye: THREE.Vector3, dt: number, aspect: number) {
       squeeze.value = lerp(0.4, 1, smoothstep(aspect, 0.5, 1.35))

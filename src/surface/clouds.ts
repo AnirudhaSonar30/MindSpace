@@ -1,3 +1,4 @@
+import { compile } from '../ocean/gentle'
 import * as THREE from 'three'
 import { skyMapGLSL, throughGLSL, type atmosphere, type Daylight } from './atmosphere'
 import type { Weather } from '../sky/clock'
@@ -292,6 +293,9 @@ export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atm
     shared.drift.value.copy(drift)
   }
   return {
+    precompile(renderer: THREE.WebGLRenderer) {
+      return Promise.all([puff, wisp, chart, paint, dark].map(material => compile(renderer, new THREE.Mesh(quad.geometry, material), camera)))
+    },
     uniforms, materials: [puff, wisp, chart, paint, dark],
     // Makes the vapour. Seen once, at the very beginning.
     // `step` is how much is done between frames: little while something moves on screen.

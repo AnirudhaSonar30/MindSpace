@@ -1,3 +1,4 @@
+import { compile } from '../ocean/gentle.ts'
 import * as THREE from 'three'
 
 // The air itself. Sunlight and moonlight are scattered through a model of the
@@ -167,6 +168,9 @@ export function atmosphere(renderer: THREE.WebGLRenderer) {
   }
   let begun = false
   return {
+    precompile(renderer: THREE.WebGLRenderer) {
+      return Promise.all([first, second, whole].map(material => compile(renderer, new THREE.Mesh(quad.geometry, material), camera)))
+    },
     passMap, skyMap, uniforms, materials: [first, second, whole],
     draw() {
       if (!begun) { draw(first, pass); draw(second, multi); begun = true }

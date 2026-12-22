@@ -451,13 +451,11 @@ export function Sanctuary() {
         }
         onClick={() => setMix(false)}
       />
-      {!initialOpening.current && (
-        <div className="loader" role="status" aria-hidden={ready}>
-          <Mark />
-          <span>MindSpace</span>
-          <span aria-hidden="true" className="horizon" />
-        </div>
-      )}
+      <div className="loader" role="status" aria-hidden={ready}>
+        <Mark />
+        <span>MindSpace</span>
+        <span aria-hidden="true" className="horizon" />
+      </div>
       {forming && !still && (
         <div className="forming" ref={veil}>
           <div className="brand" aria-hidden="true">
@@ -879,3 +877,12 @@ export function Sanctuary() {
   )
 }
 createRoot(document.getElementById('root')!).render(<Sanctuary />)
+
+if (import.meta.env.PROD && !import.meta.env.DEV && !navigator.webdriver &&
+    import.meta.env.BASE_URL === '/MindSpace/' && 'serviceWorker' in navigator) {
+  const register = () => void navigator.serviceWorker.register('/MindSpace/sw.js', {
+    scope: '/MindSpace/',
+  }).catch(() => {}) // Private browsing may disable storage.
+  if (document.readyState === 'complete') register()
+  else window.addEventListener('load', register, { once: true })
+}

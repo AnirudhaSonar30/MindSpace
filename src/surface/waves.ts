@@ -1,3 +1,4 @@
+import { compile } from '../ocean/gentle'
 import * as THREE from 'three'
 
 // Long swell is a short list of travelling waves. The same numbers run on the
@@ -139,6 +140,9 @@ export function waves(time: { value: number }) {
   const storm = { value: 1 }
   const phase = (s: (typeof swell)[number]) => (s.p - s.w * time.value) % (2 * Math.PI)
   return {
+    precompile(renderer: THREE.WebGLRenderer) {
+      return Promise.all([evolve, pass, finish].map(material => compile(renderer, new THREE.Mesh(quad.geometry, material), camera)))
+    },
     uniforms, storm,
     height(x: number, z: number) {
       let y = 0

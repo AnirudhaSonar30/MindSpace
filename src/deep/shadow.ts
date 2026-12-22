@@ -1,3 +1,4 @@
+import { compile } from '../ocean/gentle'
 import * as THREE from 'three'
 import { SEA } from './light'
 
@@ -86,6 +87,9 @@ export function shadows(uniforms: Record<string, THREE.IUniform>, modest: boolea
   }
   const channel = new THREE.Box3()
   return {
+    precompile(renderer: THREE.WebGLRenderer, reef: THREE.Object3D) {
+      return Promise.all([compile(renderer, reef, sun), compile(renderer, reef, top), compile(renderer, scene, flat)])
+    },
     apply,
     draw,
     // The coral channel, as wide as the reef is drawn, out to the great coral head.

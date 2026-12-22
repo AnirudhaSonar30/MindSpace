@@ -39,6 +39,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const ray = manta(time, deep.uniforms)
   const bed = reef(time, night, wake, deep)
   const pieces = kit(time, night, deep)
+  pieces.group.visible = false
   const grass = seagrass(time, night, deep, matchMedia('(pointer:coarse)').matches)
   const at = new THREE.Vector3(), sight = new THREE.Vector3(), spot = new THREE.Vector3()
   // Past the coral channel, shadows are drawn for the stretch ahead of the eye,
@@ -73,6 +74,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
     })
   }
   function cast(renderer: THREE.WebGLRenderer) {
+    if (!pieces.group.visible) return bed.cast(renderer)
     if (now < FOLLOW || !pieces.group.children.length) return bed.cast(renderer, pieces.group)
     if (!gathered) gather()
     // The region lies ahead of the eye and moves on in whole steps.
@@ -86,6 +88,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
     region.max.set(x + 20, SEA_LEVEL, z + 20)
     follow.draw(renderer, [casters], region)
   }
+  let disposed = false
   let entered = Infinity, early = false, prepared: Promise<void> | undefined
   const arrivals = new Map<number, number>()
   // Starting a dive at any stop leaves a quiet interval before the shelf appears.
@@ -124,7 +127,14 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const gaze = new THREE.Vector2(),
     aim = new THREE.Vector2()
   return {
-    ready: bed.ready, planted: bed.planted,
+    ready: bed.ready,
+    // The opening actually visits the garden at .554 and cues the turtle.
+    async garden(renderer: THREE.WebGLRenderer, pause: Pause) {
+      await Promise.all([bed.planted, visitor.prepare(renderer, camera)])
+      if (disposed) return
+      await Promise.all([compile(renderer, scene, camera), bed.precompile(renderer)])
+      if (!disposed) await rehearse(renderer, scene, camera, pause, () => disposed)
+    },
     camera,
     cast,
     // The opening arrives on a reef that is already alive.
@@ -135,11 +145,23 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
     },
     // Loads the animals, then readies every picture, shape and shader of the sea.
     // Safe to call more than once: it happens a single time.
-    prepare(renderer: THREE.WebGLRenderer, pause: Pause) {
+    prepare(renderer: THREE.WebGLRenderer, pause: Pause, yieldWork: Pause = pause) {
       return (prepared ??= (async () => {
-        await Promise.all([bed.planted, pieces.loaded, ...[visitor, ray, pod, school, spiral].map((a) => a.prepare(renderer, camera))])
-        await compile(renderer, scene, camera)
-        await rehearse(renderer, scene, camera, pause)
+        await bed.planted
+        if (disposed) return
+        await visitor.prepare(renderer, camera)
+        await pieces.load(yieldWork, pause)
+        for (const animal of [school, spiral, ray, pod]) {
+          await yieldWork()
+          if (disposed) return
+          await animal.prepare(renderer, camera)
+        }
+        if (disposed) return
+        if (!gathered) gather()
+        await Promise.all([compile(renderer, scene, camera), follow.precompile(renderer, casters)])
+        if (disposed) return
+        await rehearse(renderer, scene, camera, pause, () => disposed)
+        pieces.group.visible = true
       })())
     },
     look(x: number, y: number) {
@@ -241,6 +263,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       renderer.render(scene, camera)
     },
     dispose() {
+      disposed = true
       follow.dispose()
       plain.dispose()
       pieces.dispose()

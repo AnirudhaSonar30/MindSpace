@@ -5,7 +5,7 @@ import { sea } from './sea'
 import { waves } from './waves'
 import { grade } from './grade'
 import type { SurfaceWorld } from './contract'
-import type { Pause } from '../ocean/gentle'
+import { compile, type Pause } from '../ocean/gentle'
 import type { Sky } from '../sky/clock'
 
 // The world above the water. One camera, one sun, one set of waves.
@@ -44,6 +44,7 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
     field.draw(renderer)
   }
   return {
+    precompile: () => Promise.all([compile(renderer, scene, camera), compile(renderer, things, mirrored), field.precompile(renderer), finish.precompile(renderer)]),
     world, things, scene, weather, mirrorLevel, water, ready, field, finish,
     // The solid range is fetched only when the opening will be shown.
     solid: () => land?.solid(pause) ?? Promise.resolve(),

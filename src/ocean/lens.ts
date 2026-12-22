@@ -1,3 +1,4 @@
+import { compile } from '../ocean/gentle'
 import * as THREE from 'three'
 import type { wakeField } from './wake'
 import { lineGLSL } from '../deep/water'
@@ -134,6 +135,12 @@ export function lens(
   quad.frustumCulled = false
   scene.add(quad)
   return {
+    precompile(renderer: THREE.WebGLRenderer) {
+      return Promise.all([
+        compile(renderer, new THREE.Mesh(quad.geometry, extract), camera),
+        renderer.compileAsync(new THREE.Mesh(quad.geometry, finish), camera),
+      ])
+    },
     begin(renderer: THREE.WebGLRenderer, res: THREE.Vector2, dt: number, dry = false) {
       if (dt === 0 && previous !== depth.value) wetAge.value = 10
       if (dt > 0 && previous > 0.378 && depth.value <= 0.378) wetAge.value = 0

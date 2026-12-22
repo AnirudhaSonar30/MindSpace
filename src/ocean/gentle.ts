@@ -4,8 +4,7 @@ import * as THREE from 'three'
 // are decoded on another thread (models in ./unpack.ts), then handed to the
 // graphics card in strips, a few milliseconds in each frame.
 export type Pause = () => Promise<void>
-// Waits for the next frame once this one has done its share of work. Before the
-// first picture there is nothing to hold up, so nothing waits.
+// Yield to the loader or the live scene once the frame has spent its budget.
 export function patience(showing: () => boolean, budget = 5): Pause {
   let start = performance.now()
   return async () => {
@@ -73,33 +72,36 @@ const stage = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, ste
 export function compile(renderer: THREE.WebGLRenderer, root: THREE.Object3D, camera: THREE.Camera) {
   const before = renderer.getRenderTarget()
   renderer.setRenderTarget(stage)
-  const done = renderer.compileAsync(root, camera)
-  renderer.setRenderTarget(before)
-  return done
+  try { return renderer.compileAsync(root, camera) }
+  finally { renderer.setRenderTarget(before) }
 }
 // Uploads every picture and shape of a scene, then draws each thing once, unseen.
 // Shaders are asked for one at a time: a hurried question makes everything wait.
-export async function rehearse(renderer: THREE.WebGLRenderer, root: THREE.Object3D, camera: THREE.Camera, pause: Pause) {
+export async function rehearse(renderer: THREE.WebGLRenderer, root: THREE.Object3D, camera: THREE.Camera, pause: Pause, cancelled = () => false) {
   const maps = new Set<THREE.Texture>(), known = new Set<object>()
   for (const m of materials(root)) for (const value of [...Object.values(m), ...Object.values((m as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)])
     if (value instanceof THREE.Texture && !value.isRenderTargetTexture && !(value instanceof THREE.DepthTexture)) maps.add(value)
-  for (const map of maps) await feed(renderer, map, pause)
+  for (const map of maps) {
+    if (cancelled()) return
+    await feed(renderer, map, pause)
+  }
   for (const m of materials(root)) {
     const { currentProgram: program } = renderer.properties.get(m) as { currentProgram?: { getUniforms(): void } }
     if (!program || known.has(program)) continue
     known.add(program)
     await pause()
+    if (cancelled()) return
     program.getUniforms()
   }
   for (const mesh of meshes(root)) {
     const { currentProgram: program } = renderer.properties.get([mesh.material].flat()[0]) as { currentProgram?: object }
     if (program && known.delete(program)) await new Promise(requestAnimationFrame)
     else await pause()
+    if (cancelled()) return
     const before = renderer.getRenderTarget(), seen = mesh.visible
     mesh.visible = true
     renderer.setRenderTarget(stage)
-    renderer.render(mesh, camera)
-    renderer.setRenderTarget(before)
-    mesh.visible = seen
+    try { renderer.render(mesh, camera) }
+    finally { renderer.setRenderTarget(before); mesh.visible = seen }
   }
 }

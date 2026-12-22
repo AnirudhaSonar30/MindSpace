@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import face from './planet.frag?raw'
 import cloud from './veil.frag?raw'
 import { orbit, stones, veilAt } from './orbit'
-import { feed, picture, type Pause } from './gentle'
+import { compile, feed, picture, type Pause } from './gentle'
 
 // Earth, drawn on one screen-sized rectangle from real maps of its colour,
 // land, sea floor and weather. See tools/earth.mjs for the sources.
@@ -56,8 +56,11 @@ export function planet(modest: boolean) {
     if (i === 3) body.uniforms.nearby.value = 1
   }
   return {
-    // Fire needs no pictures, so the story starts at once. The real shape of the
-    // Earth arrives while it burns.
+    precompile(renderer: THREE.WebGLRenderer) {
+      renderer.initTexture(grain)
+      return Promise.all([body, enlarge, march, lay].map(material => compile(renderer, new THREE.Mesh(quad.geometry, material), camera)))
+    },
+    // Upload the planet before the first frame, then reveal it on the film clock.
     async load(renderer: THREE.WebGLRenderer, pause: Pause) { await Promise.all([0, 1, 2].map((i) => fetchMap(i, '-small', renderer, pause))); real = true },
     get real() { return real },
     // Then the close view of Europe, for the fall.
@@ -73,7 +76,7 @@ export function planet(modest: boolean) {
       u.eye.value.copy(now.eye)
       u.time.value = idle + t * 3
       u.age.value = t
-      if (real) u.mapped.value = t > 3.9 ? 1 : Math.min(1, u.mapped.value + 0.02)
+      if (real) u.mapped.value = t > 3.9 ? 1 : Math.min(1, t * 1.2)
       for (const k of ['level', 'life', 'cover', 'youth', 'filling', 'heat', 'dust', 'starry'] as const) u[k].value = now[k]
       quad.material = body
       // During the fall everything moves, so it can be drawn with fewer points.

@@ -84,7 +84,17 @@ export function kit(time: { value: number }, night: { value: number }, deep: Ret
     if (from.normalMap) trash.push(from.normalMap)
     return made
   }
-  const loaded = Promise.all(FILES.map((f) => new GLTFLoader().setMeshoptDecoder(decoder).loadAsync(base + f))).then((files) => {
+  let disposed = false
+  async function load(yieldWork: () => Promise<void>, pause: () => Promise<void>) {
+    const files = []
+    for (const file of FILES) {
+      await yieldWork()
+      if (disposed) return
+      try {
+        files.push(await new GLTFLoader().setMeshoptDecoder(decoder).loadAsync(base + file))
+      } catch (error) { console.warn('Reef section unavailable', file, error) }
+    }
+    if (disposed) return
     const pieces = new Map<string, THREE.Mesh[]>()
     for (const { scene } of files)
       scene.traverse((o) => {
@@ -108,17 +118,23 @@ export function kit(time: { value: number }, night: { value: number }, deep: Ret
       lod.scale.set(p.scale, p.scale * (p.tall ?? 1), p.scale)
       group.add(lod)
     }
-    scatter(pieces)
-  })
+    await scatter(pieces, pause)
+  }
   // Many more pieces, turned and sized at random, kept out of the camera's way.
   // The way never leaves its line, so each is drawn in the detail it will be
   // seen at from there: near, middle or far.
-  function scatter(pieces: Map<string, THREE.Mesh[]>) {
+  async function scatter(pieces: Map<string, THREE.Mesh[]>, pause: () => Promise<void>) {
     let seed = 7919
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     const way: THREE.Vector3[] = [], look = new THREE.Vector3()
     for (let i = 0; i <= 300; i++) way.push(route(0.58 + (i / 300) * 0.42, new THREE.Vector3(), look).clone())
-    const nearest = (p: THREE.Vector3) => Math.min(...way.map((w) => w.distanceTo(p)))
+    // Hundreds of placement probes share this path. Avoid a new 301-entry
+    // array and hundreds of square roots at every probe.
+    function nearest(p: THREE.Vector3) {
+      let best = Infinity
+      for (const w of way) best = Math.min(best, w.distanceToSquared(p))
+      return Math.sqrt(best)
+    }
     const lists = new Map<string, THREE.Matrix4[]>()
     const up = new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3(), side = new THREE.Vector3(), across = new THREE.Vector3()
     const at = new THREE.Vector3(), foot = new THREE.Vector3(), probe = new THREE.Vector3()
@@ -152,7 +168,9 @@ export function kit(time: { value: number }, night: { value: number }, deep: Ret
     }
     for (const g of grounds) {
       const cell = Math.sqrt(g.per * (coarse ? 2 : 1))
-      for (let x = -34; x < 42; x += cell)
+      for (let x = -34; x < 42; x += cell) {
+        await pause()
+        if (disposed) return
         for (let z = -10; z > -66; z -= cell) {
           const px = x + (rand() - 0.5) * cell, pz = z + (rand() - 0.5) * cell
           if (!g.inside(px, pz)) continue
@@ -186,8 +204,11 @@ export function kit(time: { value: number }, night: { value: number }, deep: Ret
           at.addScaledVector(normal, -sink)
           keep(name, passing < 8 && !coarse ? 0 : passing < 18 ? 1 : 2, m.compose(at, q, size.setScalar(scale)))
         }
+      }
     }
     for (const [key, list] of lists) {
+      await pause()
+      if (disposed) return
       const [name, level] = key.split(':'), mesh = pieces.get(name)?.[Number(level)]
       if (!mesh) continue
       const many = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length)
@@ -196,5 +217,5 @@ export function kit(time: { value: number }, night: { value: number }, deep: Ret
       group.add(many)
     }
   }
-  return { group, loaded, dispose() { for (const t of trash) t.dispose() } }
+  return { group, load, dispose() { disposed = true; for (const t of trash) t.dispose() } }
 }

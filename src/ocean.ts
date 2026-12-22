@@ -13,8 +13,8 @@ import { lookout, narrow } from './ocean/look'
 import { world as reefWorld } from './ocean/world'
 import { genesis, LANDFALL, LENGTH } from './ocean/genesis'
 import { planet } from './ocean/planet'
-import { veilAt, WATERS } from './ocean/orbit'
-import { compile, patience, rehearse } from './ocean/gentle'
+import { veilAt } from './ocean/orbit'
+import { patience, rehearse } from './ocean/gentle'
 import { clock, type Part, type Weather } from './sky/clock'
 import { sunAt } from './sky/arc'
 
@@ -47,8 +47,8 @@ export function ocean(
   const modest = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560
   const time = { value: 12 }, depth = { value: 0 }
   const resolution = new THREE.Vector2()
-  let ready = false
-  const pause = patience(() => ready), above = surface(renderer, time, modest, pause)
+  let ready = false, disposed = false
+  const pause = patience(() => !disposed, modest ? 4 : 6), above = surface(renderer, time, modest, pause)
   const { camera, light } = above.world
   const { night } = light
   // One clock moves the sun, the moon, the stars and the weather.
@@ -66,60 +66,87 @@ export function ocean(
   const story = paperVessel(above.world)
   story.onEvent = onPaper
   above.things.add(sail.object, story.object)
-  let next = 0, target = 0, disposed = false, preparation = 0, dark = false, haste = 1
+  let next = 0, target = 0, diveReady = false, dark = false, haste = 1
   // Seconds since the picture appeared. Cloud shadow lifts during the first few.
   let since = paused ? 60 : 0
   let birth = onBirth && !paused ? 0 : -1
   if (birth === 0) since = 20.1
-  // The opening is the loading screen: it starts by itself, and the long age of
-  // the ocean lasts until the sea below is ready.
-  let landed = birth < 0, hurry = false, idle = 0, held = 0, cloud = 0, dived = false
+  // Align the continuous sea clock with the turtle pass at reef entry.
+  if (birth === 0) time.value = REEF - 11.8
+  let landed = birth < 0, hurry = false, idle = 0, cloud = 0, dived = false
+  const held = 0
   const earth = birth === 0 ? planet(modest) : undefined
   const gaze = new THREE.Vector2(), aim = new THREE.Vector2()
   let zoom = 0
   // The first sky, painted a tile at a time.
-  // While the planet turns on screen the work is spread thin; behind the loader it is not.
-  const heaven = above.weather.prepare(pause, earth ? 6 : 32).then(() => above.weather.whole(sky, pause, earth ? 4 : 24))
+  const heaven = above.weather.prepare(pause, 32).then(() => above.weather.whole(sky, pause, 24))
   const stars = above.weather.stars
-  function open() {
-    ready = true
+  const loading = Promise.all([
+    above.ready.then(() => earth && !disposed ? above.solid().catch(() => { hurry = true }) : undefined),
+    heaven, stars.catch(() => {}), deep.prepare(renderer), optics.precompile(renderer),
+    earth?.precompile(renderer),
+    earth?.load(renderer, pause).then(() => earth.refine(renderer, pause)).catch(() => { hurry = true }),
+  ]).then(async () => {
+    if (disposed) return
+    if (earth) above.form(0)
+    await warm()
+    if (disposed) return
+    landed = ready = true
+    if (earth && (hurry || !marine.ready())) finishBirth()
     render(0)
     canvas.dataset.ready = 'true'
     canvas.dispatchEvent(new Event('oceanready'))
-  }
-  // The young planet is drawn from nothing but numbers, so it appears at once.
-  if (earth) requestAnimationFrame(() => { if (!disposed && !ready) open() })
-  earth?.load(renderer, pause).then(() => earth.refine(renderer, pause), () => { hurry = true })
-  Promise.all([above.ready, heaven]).then(async () => {
-    if (disposed) return
-    if (earth) {
-      above.form(0)
-      // The opening needs the solid range and the reef, but never at the cost
-      // of a long wait: without them the sea simply appears, already calm.
-      await Promise.race([Promise.all([above.solid(), marine.planted]).catch(() => {}), new Promise((done) => setTimeout(done, 12000))])
-      if (disposed) return
-      if (!marine.ready()) hurry = true
-      else await warm()
-      if (disposed) return
-      landed = true
-      if (hurry) finishBirth()
+    sync()
+    if (!earth) {
+      if (paused) seek(target)
+      queueDive()
     }
-    if (!ready) open()
-    if (!earth) preparation = window.setTimeout(() => { if (!disposed && depth.value < 0.1) void warm() }, 2600)
-  }, () => { if (!disposed) fail() })
+  }).catch(() => { if (!disposed) fail() })
+
+  // Hold at the garden while the next stretch loads. A dive request
+  // takes priority over waiting for idle slots, but still yields frames.
+  const available = () => diveReady ? target : Math.min(target, 0.555)
+  function queueDive() {
+    const idleSlot = async () => {
+      if (disposed) return
+      if (target > 0) return pause()
+      await new Promise<void>(done => {
+        if (window.requestIdleCallback) window.requestIdleCallback(() => done(), { timeout: 500 })
+        else setTimeout(done, 32)
+      })
+    }
+    void marine.prepare(renderer, pause, idleSlot).catch(error => {
+      if (!disposed) console.warn('Dive preparation incomplete', error)
+    }).then(() => {
+      if (disposed) return
+      diveReady = true
+      canvas.removeAttribute('aria-busy')
+      if (paused) seek(target)
+    })
+  }
   stars.then(() => {
     if (disposed) return
     canvas.dataset.stars = 'true'
     canvas.dispatchEvent(new Event('nightready'))
   }, () => {})
-  // Builds every shader of the sea and the reef while the planet is on screen,
-  // and draws each thing once out of sight, so that nothing stutters on the way down.
   async function warm() {
     const rising = birth >= 0
-    await Promise.all([rising ? compile(renderer, above.scene, camera) : undefined, deep.prepare(renderer), marine.prepare(renderer, pause)]).catch(() => {})
-    if (rising && !disposed) await rehearse(renderer, above.scene, camera, pause)
-    // A visitor who is already on the way down has warmed everything.
-    if (disposed || (!rising && depth.value > 0.02)) return
+    await Promise.all([above.precompile(), marine.garden(renderer, pause)])
+    if (disposed) return
+    await rehearse(renderer, above.scene, camera, pause, () => disposed)
+    if (disposed) return
+    // Exercise the two offscreen buffers first used in the fall and cloud.
+    if (earth && !hurry) {
+      const { x: w, y: h } = resolution
+      optics.begin(renderer, resolution, 0, true)
+      above.paint(renderer.getRenderTarget() as THREE.WebGLRenderTarget, () => {
+        earth.draw(renderer, 8.01, 8.01, 0, w / h, 46, w, h)
+        earth.veil(renderer, 9, 1, w / h, 46, -0.5, w, h)
+      })
+      renderer.setRenderTarget(null)
+      await pause()
+      if (disposed) return
+    }
     const now = depth.value
     depth.value = 0.4
     marine.frame(0.4, resolution.x / resolution.y, 0.016, 0, resolution.y)
@@ -129,6 +156,7 @@ export function ocean(
     if (rising) above.form(0.5, 0.5, 0)
     optics.begin(renderer, resolution, 0, true)
     picture(renderer.getRenderTarget() as THREE.WebGLRenderTarget, 0.016)
+    deep.beams(renderer, resolution.x, resolution.y)
     depth.value = now
     marine.frame(0, resolution.x / resolution.y, 0.016, 0, resolution.y)
     above.water.uniforms.glass.value = 0
@@ -137,10 +165,8 @@ export function ocean(
   }
   function finishBirth() {
     if (birth < 0) return
-    // Too early to land: wait inside the cloud and leave as soon as possible.
     if (!landed) {
       hurry = true
-      birth = Math.max(birth, LANDFALL - 0.35)
       return
     }
     // Skipping before the weather has cleared still earns the sunlight's arrival.
@@ -152,7 +178,8 @@ export function ocean(
     above.weather.uniforms.tempest.value = 0
     above.weather.uniforms.home.value.set(0, 0)
     earth?.dispose()
-    depth.value = target
+    depth.value = available()
+    queueDive()
     onDepth(depth.value)
     onBirth?.(-1, held)
   }
@@ -363,22 +390,19 @@ export function ocean(
     const elapsed = (now - last) / 1000
     // Very fast displays rest every other frame. Others follow the screen.
     if (elapsed >= 1 / 100) {
-      const dt = Math.min(0.1, elapsed)
+      const dt = Math.min(birth >= 0 ? 1 / 30 : 0.1, elapsed)
       measure(elapsed)
       time.value += dt
       const previous = depth.value
       if (birth >= 0 && ready) {
-        birth += Math.min(dt, 0.05)
-        // Fire until the real shape of the Earth is here, then ocean until the sea is.
-        if (!earth!.real && !hurry) birth = Math.min(birth, 3.9)
-        if (!landed && birth > WATERS) { birth = hurry ? Math.min(birth, LANDFALL - 0.02) : WATERS; held += dt }
+        birth += dt
         if (birth >= LENGTH) finishBirth()
         else {
           depth.value = genesis(birth).depth
-          if (!dived && depth.value > 0.47) { dived = true; time.value = REEF; marine.awake() }
+          if (!dived && depth.value > 0.47) { dived = true; marine.awake() }
           onBirth?.(birth, held)
         }
-      } else depth.value = ride.advance(previous, target, dt)
+      } else depth.value = ride.advance(previous, available(), dt)
       if (previous !== depth.value && birth < 0) onDepth(depth.value)
       render(dt)
       last = now
@@ -387,8 +411,10 @@ export function ocean(
   }
   function seek(value: number) {
     target = value
+    if (!diveReady && value > 0.555) canvas.setAttribute('aria-busy', 'true')
+    else canvas.removeAttribute('aria-busy')
     if (birth >= 0) return
-    if (paused) { depth.value = value; onDepth(value); render(0) }
+    if (paused && ready) { depth.value = available(); onDepth(depth.value); render(0) }
   }
   function size() {
     const scale = quality * Math.min(devicePixelRatio, modest ? 1.75 : 2, Math.sqrt((modest ? 1300000 : 3400000) / (innerWidth * innerHeight)))
@@ -401,7 +427,7 @@ export function ocean(
   function sync() {
     cancelAnimationFrame(frame)
     last = performance.now()
-    if (!paused && !document.hidden) frame = requestAnimationFrame(draw)
+    if (ready && !paused && !document.hidden) frame = requestAnimationFrame(draw)
   }
   resize()
   sync()
@@ -413,10 +439,9 @@ export function ocean(
     seek,
     // One exact moment, held still. Used by the studio page.
     async pose(at: { depth: number; time: number; part?: Part; weather?: Weather['name']; turn?: number; drift?: number[]; yaw: number; birth?: number }) {
+      await loading
       if (at.birth !== undefined && earth) {
         cancelAnimationFrame(frame)
-        await Promise.all([earth.load(renderer, pause).then(() => earth.refine(renderer, pause)), above.ready, heaven, above.solid()])
-        await marine.prepare(renderer, pause)
         ready = landed = true
         birth = at.birth
         time.value = at.time
@@ -464,8 +489,8 @@ export function ocean(
     },
     dispose() {
       disposed = true
+      canvas.removeAttribute('aria-busy')
       cancelAnimationFrame(frame)
-      clearTimeout(preparation)
       canvas.removeEventListener('click', touch)
       canvas.removeEventListener('pointermove', look)
       window.removeEventListener('resize', resize)

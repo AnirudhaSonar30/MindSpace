@@ -109,7 +109,10 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
   }
   return {
     uniforms, dome, light, clouds: vapour, starfield: heaven.points, stars: Promise.all([heaven.ready, moonReady]).then(() => {}),
-    prepare: (pause: Pause, share?: number) => vapour.prepare(pause, share),
+    async prepare(pause: Pause, share?: number) {
+      await Promise.all([dome_.precompile(renderer), vapour.precompile(renderer)])
+      await vapour.prepare(pause, share)
+    },
     tell,
     // The same moment, complete: every tile of the sky painted.
     async whole(sky: Sky, pause?: Pause, share?: number) { tell(sky); dome_.draw(); await vapour.whole(sky.weather, light, pause, share) },

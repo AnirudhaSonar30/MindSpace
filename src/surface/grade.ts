@@ -1,3 +1,4 @@
+import { compile } from '../ocean/gentle'
 import * as THREE from 'three'
 
 // One finishing pass for the whole world: soft bloom, film response, a little
@@ -52,6 +53,9 @@ export function grade() {
   quad.frustumCulled = false
   scene.add(quad)
   return {
+    precompile(renderer: THREE.WebGLRenderer) {
+      return Promise.all([down, finish].map(material => compile(renderer, new THREE.Mesh(quad.geometry, material), camera)))
+    },
     target, finish,
     size(w: number, h: number) { target.setSize(w, h); glow.forEach((g, i) => g.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))) },
     end(renderer: THREE.WebGLRenderer, output: THREE.WebGLRenderTarget | null, time: number, night: number, rain = 0) {
