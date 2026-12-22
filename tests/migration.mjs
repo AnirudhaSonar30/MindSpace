@@ -7,7 +7,7 @@ await suite(async (open) => {
   await page.locator('.sound[aria-busy=false][aria-pressed=true]').waitFor({ timeout: 20000 })
   await click('Mix')
   const sliders = page.locator('.mixer input')
-  assert.equal(await sliders.count(), 3)
+  assert.equal(await sliders.count(), 4)
   for (const control of await sliders.all()) {
     const before = +(await control.inputValue())
     await control.press('ArrowLeft')

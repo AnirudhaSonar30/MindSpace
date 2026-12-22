@@ -2,8 +2,8 @@ import * as THREE from 'three'
 
 // The closest the lens draws in, and the glide's resting and fastest pace (m/s).
 const NEAREST = 2.6,
-  CRUISE = 3,
-  FASTEST = 16
+  CRUISE = 8,
+  FASTEST = 30
 // A vertical field of view, drawn in by a zoom factor.
 export const narrow = (fov: number, zoom: number) =>
   (360 / Math.PI) * Math.atan(Math.tan((fov * Math.PI) / 360) / zoom)
@@ -187,7 +187,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     if (!flying) return
     e.preventDefault()
     // In free glide, scrolling on carries the eye faster; scrolling back slows it.
-    cruise = clamp(cruise + e.deltaY * (e.deltaMode === 1 ? 0.25 : 0.008), 0, FASTEST)
+    cruise = clamp(cruise + e.deltaY * (e.deltaMode === 1 ? 0.4 : 0.014), 0, FASTEST)
   }
   // Safari reports a trackpad pinch as a gesture with its own scale.
   type Gesture = Event & { scale: number }
@@ -249,7 +249,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
       const look = pressed('r') - pressed('f')
       if (flying) {
         angle += (dt * steering * 0.91) / zoom
-        cruise = clamp(cruise + dt * onward * 5, 0, FASTEST)
+        cruise = clamp(cruise + dt * onward * 8, 0, FASTEST)
       }
       targetPitch = clamp(targetPitch + (dt * look * 0.48) / zoom, -0.235, 0.59)
       rise = clamp(rise + dt * (pressed('e') - pressed('q')) * 1.27, -0.45, 2.35)
