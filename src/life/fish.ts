@@ -1,0 +1,418 @@
+import { compile } from '../ocean/gentle'
+import * as T from 'three'
+import { loader, asset } from './rig'
+import { skin, type Light, type CameraTime } from './skin'
+
+type Specimen = { geometry: T.BufferGeometry; material: T.MeshStandardMaterial }
+type Catalogue = Map<string, Specimen>
+const catalogues = new WeakMap<Light, Promise<Catalogue>>()
+export const neighbour = new WeakMap<CameraTime, T.Group>()
+async function specimens() {
+  const { scene } = await loader().loadAsync(asset('fish'))
+  scene.updateMatrixWorld(true)
+  const list: Catalogue = new Map()
+  scene.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    // Bake the glTF quantisation transform into floats, retaining UVs and indices.
+    const src = o.geometry as T.BufferGeometry
+    const g = new T.BufferGeometry()
+    const xyz = src.attributes.position
+    const p = new T.Float32BufferAttribute(new Float32Array(xyz.count * 3), 3)
+    const n = new T.Float32BufferAttribute(new Float32Array(xyz.count * 3), 3)
+    const normal = new T.Matrix3().getNormalMatrix(o.matrixWorld)
+    const v = new T.Vector3()
+    for (let i = 0; i < xyz.count; i++) {
+      v.fromBufferAttribute(xyz, i).applyMatrix4(o.matrixWorld)
+      p.setXYZ(i, v.x, v.y, v.z)
+      if (src.attributes.normal) {
+        v.fromBufferAttribute(src.attributes.normal, i).applyNormalMatrix(normal)
+        n.setXYZ(i, v.x, v.y, v.z)
+      }
+    }
+    g.setAttribute('position', p)
+    g.setAttribute('normal', n)
+    g.setIndex(src.index)
+    if (!src.attributes.normal) g.computeVertexNormals()
+    if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv)
+    g.computeBoundingBox()
+    const centre = g.boundingBox!.getCenter(v)
+    g.translate(-centre.x, -centre.y, -centre.z)
+    const length = g.boundingBox!.max.z - g.boundingBox!.min.z
+    if (length > 0) g.scale(1 / length, 1 / length, 1 / length)
+    list.set(o.name.toLowerCase(), { geometry: g, material: o.material })
+  })
+  return list
+}
+
+const vertex = `
+uniform float time,approach;
+uniform vec3 wake[5],visitor;
+varying vec3 site,axis,rest;
+varying vec2 tex;
+varying float tint;
+varying mat3 bent;
+// Hunters and prey share the same local clock, even after a seek.
+vec3 hunter(float a){
+ return vec3(2.55*cos(a),-.18+.64*sin(2.*a+.7),-7.35+1.84*sin(a));
+}
+vec3 path(float a,float r,float k){
+ #if FLOW==1
+   return vec3((1.72+r)*cos(a),-.22+.58*sin(a*2.+.48)+.57*r*sin(k),-7.6+(1.22+r)*sin(a)+.32*cos(k));
+ #else
+   return vec3(6.5*sin(a),-.59+.53*cos(3.*a+k*.09)+r*.38,-7.9+3.25*cos(a)+.52*sin(k));
+ #endif
+}
+void main(){
+ vec3 seed=instanceMatrix[3].xyz;
+ float id=fract(float(gl_InstanceID)*.618034+.13);
+ #if FLOW==0
+   id=fract(length(instanceMatrix[0].xyz)*73.);
+ #endif
+ tint=.89+.22*id;
+ vec3 centre=seed;
+ mat3 basis=mat3(instanceMatrix);
+ #if FLOW>0
+   float pace=time*.39;
+   #if FLOW==3
+    float a=pace+float(gl_InstanceID)*2.094395;
+    centre=hunter(a);
+    vec3 ahead=normalize(hunter(a+.028)-centre);
+    float size=.70;
+   #else
+    float a=seed.x+time*(FLOW==1?.27:.118)*(.94+.12*id);
+    float k=seed.z+.47*time;
+    centre=path(a,seed.y,k);
+    vec3 ahead=normalize(path(a+.015,seed.y,k+.024)-centre);
+    float size=FLOW==1?.19:.24;
+    #if FLOW==1
+     vec3 split=vec3(0.);
+     for(int j=0;j<3;j++){
+       vec3 d=centre-hunter(pace+.09+float(j)*2.094395);
+       split+=d*2.4*exp(-2.6*dot(d,d));
+     }
+     centre+=split;
+     ahead=normalize(ahead+1.35*split);
+    #endif
+   #endif
+   vec3 lateral=normalize(cross(vec3(0.,1.,0.),ahead));
+   basis=mat3(lateral,cross(ahead,lateral),ahead)*((.82+.36*fract(id*71.))*size);
+ #endif
+ centre.z-=approach;
+ vec3 avoid=centre-visitor;
+ centre+=avoid*exp(-dot(avoid,avoid)*1.65)*1.65;
+ centre=(modelMatrix*vec4(centre,1.)).xyz;
+ basis=mat3(modelMatrix)*basis;
+ vec4 clip=projectionMatrix*viewMatrix*vec4(centre,1.);
+ vec2 screen=.5+.5*clip.xy/max(.01,clip.w);
+ vec3 steer=vec3(0.);
+ for(int i=0;i<5;i++){
+  float age=time-wake[i].z;
+  if(age>=0.&&age<3.8){
+    vec2 delta=screen-wake[i].xy;
+    delta.x*=projectionMatrix[1][1]/projectionMatrix[0][0];
+    vec2 impulse=delta/(.025+length(delta))*exp(-15.*dot(delta,delta)-.59*age)*sin(min(age*1.26,3.14159));
+    steer+=(vec3(impulse,0.)*mat3(viewMatrix));
+  }
+ }
+ centre+=steer;
+ rest=position;tex=uv;
+ #if !PIGMENT
+ tex=position.zy;
+ #endif
+ float beat=time*(4.3+id*2.5)+id*41.;
+ float h=max(.0,.35-position.z);
+ float phase=beat+position.z*5.8;
+ float turn=.085*sin(time*.9+id*11.)+.63*dot(steer,normalize(basis[0]));
+ float slope=.19*h*(5.8*h*cos(phase)-2.*sin(phase))+turn;
+ vec3 p=position;
+ p.x+=.19*h*h*sin(phase)+turn*p.z;
+ site=centre+basis*p;
+ // Rotate the scanned object-space normal with the local spine tangent.
+ float c=inversesqrt(1.+slope*slope),s=c*slope;
+ bent=basis*mat3(c,0.,-s,0.,1.,0.,s,0.,c);
+ axis=bent*normal;
+ gl_Position=projectionMatrix*viewMatrix*vec4(site,1.);
+}`
+const residents: [string, number, number, number, number, number][] = [
+  ['parrotfish', 2, 0.68, -1.82, -4.18, 0.55],
+  ['goatfish', 2, -0.79, -1.94, -4.64, 0.38],
+  ['puffer', 1, -0.54, -0.62, -2.38, 0.11],
+  ['stripey', 12, 0.77, -0.47, -3.87, 0.17],
+  ['perch', 33, -1.16, -0.25, -4.4, 0.16],
+  ['rainbow', 5, 1.58, -0.94, -4.84, 0.18],
+  ['wrasse', 2, -1.32, -0.93, -3.5, 0.34],
+  ['sunrise', 2, -1.3, -0.76, -5.45, 0.28],
+  ['sweetlips', 1, -0.56, -1.26, -5.64, 0.5],
+  ['boarfish', 1, 1.17, -1.16, -3.61, 0.42],
+  ['snapper', 3, -0.74, -0.95, -6.33, 0.32],
+  ['yellowtail', 5, 1.39, -0.07, -6.24, 0.3],
+]
+const { sin, cos } = Math
+export function fish(
+  time: CameraTime,
+  wake: T.Vector3[],
+  light: Light | undefined,
+  ball: boolean,
+  fallback: T.Object3D,
+  shape: T.BufferGeometry,
+) {
+  const group = new T.Group()
+  const textures = new Set<T.Texture>()
+  group.add(fallback)
+  const coarse = matchMedia('(pointer:coarse)').matches
+  const visitor = { value: new T.Vector3(100, 100, 100) },
+    approach = { value: 0 }
+  const staging = new T.Scene()
+  const batches: T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>[] = []
+  const matrix = new T.Matrix4(),
+    pose = new T.Object3D()
+  const schools: {
+    name: string
+    near: T.InstancedMesh
+    far: T.InstancedMesh
+    home: T.Vector3
+    size: number
+    fish: {
+      p: T.Vector3
+      v: T.Vector3
+      next: T.Vector3
+      phase: number
+      priority: number
+      detailed: boolean
+    }[]
+  }[] = []
+  let camera: T.Camera,
+    ready = false,
+    dead = false,
+    previous = -1
+  let pending: Promise<void> | undefined
+  async function setup(renderer: T.WebGLRenderer, eye: T.Camera) {
+    if (!light) return
+    camera = eye
+    if (!catalogues.has(light))
+      catalogues.set(
+        light,
+        specimens().catch(() => new Map()),
+      )
+    const list = await catalogues.get(light)!
+    // While the specimens are unavailable the original forked-tail loft still
+    // receives the same caustics and flock steering as a finished scan.
+    const substitute = shape.clone().rotateY(-Math.PI / 2)
+    substitute.computeVertexNormals()
+    const original = { geometry: substitute, material: new T.MeshStandardMaterial() }
+
+    if (dead) return
+    function batch(name: string, count: number, flow: number, far: boolean) {
+      const item = list.get(name + (far ? '-far' : '')) ?? original
+      for (const value of Object.values(item.material))
+        if (value instanceof T.Texture) textures.add(value)
+      const mat = skin(light!, item.material, name, vertex, far)
+      mat.defines.FLOW = flow
+      Object.assign(mat.uniforms, { visitor, approach, wake: { value: wake } })
+      const mesh = new T.InstancedMesh(item.geometry, mat, count)
+      mesh.frustumCulled = false
+      if (flow) {
+        for (let i = 0; i < count; i++) {
+          const a = (i * 6.283185) / count
+          mesh.setMatrixAt(
+            i,
+            matrix.makeTranslation(a + 0.22 * sin(a * 4), sin(i * 92.1) * 0.64, i * 2.4),
+          )
+        }
+      } else mesh.count = 0
+      batches.push(mesh)
+      staging.add(mesh)
+      return mesh
+    }
+    if (ball) {
+      batch('sardine', coarse ? 142 : 196, 1, true)
+      batch('trevally', 3, 3, false)
+    } else {
+      batch('scad', coarse ? 79 : 121, 2, true)
+      for (const [name, n, x, y, z, size] of residents) {
+        const count = coarse ? Math.ceil(n * 0.76) : n
+        const near = batch(name, count + Number(name === 'wrasse'), 0, false)!,
+          far = batch(name, count, 0, true)!
+        const home = new T.Vector3(x, y, z)
+        const fish = Array.from({ length: count }, (_, i) => ({
+          p: home.clone(),
+          v: new T.Vector3(),
+          next: new T.Vector3(),
+          phase: i * 2.4 + z,
+          priority: 0,
+          detailed: false,
+        }))
+        schools.push({ name, home, size, near, far, fish })
+      }
+    }
+    original.material.dispose()
+    if (!batches.length) return
+    await compile(renderer, staging, camera)
+    if (dead) return
+    while (staging.children.length) group.add(staging.children[0])
+    ready = true
+    fallback.visible = false
+  }
+  const inverse = new T.Matrix4(),
+    eyeLocal = new T.Vector3()
+  const goal = new T.Vector3(),
+    diff = new T.Vector3()
+  // A fixed shortlist keeps the triangle ceiling independent of the viewing angle.
+  type Resident = (typeof schools)[number]['fish'][number]
+  const shortlist = new Array<Resident | undefined>(coarse ? 9 : 14)
+  const view = new T.Matrix4()
+  function update(weight: number, depth = 0) {
+    group.visible = weight > 0
+    if (!ready || !group.visible) return
+    const turtle = neighbour.get(time)
+    group.updateWorldMatrix(true, false)
+    inverse.copy(group.matrixWorld).invert()
+    eyeLocal.copy(camera.position).applyMatrix4(inverse)
+    if (turtle?.visible) {
+      turtle.updateWorldMatrix(true, false)
+      visitor.value.setFromMatrixPosition(turtle.matrixWorld).applyMatrix4(inverse)
+    } else visitor.value.set(100, 100, 100)
+    approach.value = (1 - weight) * 18
+    if (ball) return
+    const t = time.value
+    const reset = previous < 0 || Math.abs(t - previous) > 0.6
+    const dt = reset ? 0 : Math.min(0.09, Math.max(0, t - previous))
+    previous = t
+    shortlist.fill(undefined)
+    camera.updateMatrixWorld()
+    view
+      .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      .multiply(group.matrixWorld)
+    for (const school of schools) {
+      const { home, size, fish, name } = school
+      const graze = name === 'parrotfish' || name === 'goatfish'
+      const cloud = name === 'perch' || name === 'stripey'
+      const slow = graze || name === 'puffer' ? 0.31 : cloud ? 0.68 : 0.52
+      const span = cloud ? 0.73 : graze ? 0.52 : 0.85
+      const influence = 1 / Math.max(1, fish.length - 1)
+      for (const f of fish) {
+        const a = t * slow + f.phase
+        goal
+          .set(
+            span * cos(a) + 0.17 * sin(t * 0.46 + home.z),
+            (graze ? 0.065 : cloud ? 0.29 : 0.16) * sin(1.6 * a),
+            0.44 * sin(a) + 0.19 * cos(f.phase * 7),
+          )
+          .add(home)
+        if (reset) {
+          f.p.copy(goal)
+          f.v.set(-sin(a), 0.1 * cos(a), cos(a)).multiplyScalar(slow * 0.4)
+        }
+        f.next.copy(goal).sub(f.p).multiplyScalar(1.3)
+        for (const other of fish) {
+          if (other === f) continue
+          diff.subVectors(f.p, other.p)
+          const d = diff.lengthSq()
+          f.next.addScaledVector(diff, d < size * size ? 0.095 / (0.012 + d) : -0.21 * influence)
+          f.next.addScaledVector(other.v, 0.46 * influence)
+        }
+        f.next.x += 0.064 * sin(t * 0.53 + home.z)
+        f.next.clampLength(0, slow)
+      }
+      for (const f of fish) {
+        f.v.lerp(f.next, 1 - Math.exp(-dt * 3))
+        f.p.addScaledVector(f.v, dt)
+        diff.copy(f.p)
+        diff.z -= approach.value
+        const distance = diff.distanceToSquared(eyeLocal)
+        diff.applyMatrix4(view)
+        const boost = f.detailed ? 1.12 : 1
+        f.detailed = false
+        if (
+          distance > 52 ||
+          Math.abs(diff.x) > 1.17 ||
+          Math.abs(diff.y) > 1.17 ||
+          Math.abs(diff.z) > 1
+        )
+          continue
+        f.priority = (boost * size * size) / Math.max(distance, 0.01)
+        let slot = shortlist.length
+        while (slot && (shortlist[slot - 1]?.priority ?? 0) < f.priority) slot--
+        if (slot === shortlist.length) continue
+        shortlist.copyWithin(slot + 1, slot)
+        shortlist[slot] = f
+      }
+    }
+    for (const f of shortlist) if (f) f.detailed = true
+    for (const { near, far, fish, name, size } of schools) {
+      near.count = far.count = 0
+      const graze = name === 'parrotfish' || name === 'goatfish'
+      for (const f of fish) {
+        pose.position.copy(f.p)
+        pose.rotation.set(
+          graze ? 0.54 + 0.23 * sin(t + f.phase) : -0.18 * sin(t * 0.87 + f.phase),
+          Math.atan2(f.v.x, f.v.z),
+          0.08 * sin(t + f.phase),
+          'YXZ',
+        )
+        pose.scale.setScalar(size * (1 + 0.18 * sin(f.phase * 14)))
+        pose.updateMatrix()
+        const mesh = f.detailed ? near : far
+        mesh.setMatrixAt(mesh.count++, pose.matrix)
+      }
+      // A transverse pass in stop coordinates, with the same drift as the eye.
+      const pass = ((t + 10) % 20) - 10
+      if (name === 'wrasse' && Math.abs(pass) < 6 && depth > 0.6 && depth < 0.76) {
+        const side = Math.round(t / 20) % 2 ? 1 : -1
+        const travel = depth - 0.65
+        const drift = t * 0.235
+        const edge =
+          1 -
+          T.MathUtils.smoothstep(depth, 0.6, 0.612) *
+            (1 - T.MathUtils.smoothstep(depth, 0.745, 0.76))
+        pose.position.set(
+          0.34 * sin(drift) + side * 0.79 * pass,
+          -travel * 12 +
+            1.58 * Math.exp(-(((depth - 0.831) / 0.089) ** 2)) +
+            0.095 * sin(drift * 0.74) -
+            0.27 +
+            0.054 * sin(pass),
+          -travel * 7.7 -
+            3.55 * T.MathUtils.smoothstep(depth, 0.65, 1) +
+            0.31 * sin(drift * 0.63) -
+            1.04 -
+            0.09 * pass * pass -
+            12 * edge,
+        )
+        pose.rotation.set(
+          -0.05 * cos(pass),
+          side * (Math.PI / 2 + Math.atan((0.18 * pass) / 0.79)),
+          0.07,
+          'YXZ',
+        )
+        pose.scale.setScalar(0.32)
+        pose.updateMatrix()
+        near.setMatrixAt(near.count++, pose.matrix)
+      }
+      near.visible = near.count > 0
+      far.visible = far.count > 0
+      near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true
+    }
+  }
+  return {
+    group,
+    update,
+    get ready() {
+      return ready
+    },
+    prepare(renderer: T.WebGLRenderer, eye: T.Camera) {
+      return (pending ??= setup(renderer, eye).catch((e) =>
+        console.warn('Fish preparation failed', e),
+      ))
+    },
+    dispose() {
+      dead = true
+      textures.forEach((t) => t.dispose())
+      for (const m of batches) {
+        m.dispose()
+        m.material.dispose()
+        m.geometry.dispose()
+      }
+    },
+  }
+}

@@ -25,11 +25,11 @@ function loadMode(): string {
   try {
     const v = localStorage.getItem(STORE_KEY)
     if (v && MODES.find(m => m.id === v)) return v
-  } catch {}
+  } catch { /* Use the default mode if storage is unavailable. */ }
   return 'present'
 }
 function saveMode(id: string) {
-  try { localStorage.setItem(STORE_KEY, id) } catch {}
+  try { localStorage.setItem(STORE_KEY, id) } catch { /* Storage is optional. Keep the current session in memory. */ }
 }
 
 export function AmbientModes() {

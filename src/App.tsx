@@ -20,7 +20,7 @@ import { Grounding }       from './Grounding'
 function Nav() {
   return (
     <nav className="nav">
-      <div className="brand">
+      <a className="brand" href="./" aria-label="Return to Infinite Ocean" style={{ textDecoration: "none" }}>
         <svg className="brand-mark" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <circle cx="10" cy="10" r="8.2" stroke="currentColor" strokeWidth="0.8" opacity="0.45"/>
           <circle cx="10" cy="10" r="2.0" fill="currentColor"/>
@@ -28,7 +28,7 @@ function Nav() {
                 stroke="currentColor" strokeWidth="0.75" strokeLinecap="round" fill="none" opacity="0.40"/>
         </svg>
         <span>MindSpace</span>
-      </div>
+      </a>
       <div className="nav-meta">
         <span className="meta-text">breathing · rest · space</span>
       </div>

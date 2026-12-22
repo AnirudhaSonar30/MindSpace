@@ -1,0 +1,20 @@
+import { suite } from './site.mjs'
+import assert from 'node:assert/strict'
+await suite(async (open) => {
+  const { page, click, state, finish } = await open()
+  await click('Explore')
+  await click('Free glide')
+  await state('gliding', true)
+  const pilot = page.locator('.pilot')
+  for (const name of ['Fly higher', 'Fly lower', 'Recenter view', 'Moonlight', 'Daylight'])
+    await click(name, pilot)
+  await page.mouse.wheel(0, 500)
+  await click(/Pause/, pilot)
+  await state('gliding', true)
+  assert.equal(await page.evaluate(() => scrollY), 0)
+  await click(/Play|Resume/, pilot)
+  await page.keyboard.press('Escape')
+  await state('gliding', false)
+  await page.locator('.explore:focus').waitFor()
+  await finish()
+})

@@ -134,7 +134,7 @@ export function MoodCheckIn() {
     setActive(m)
     setTimeout(() => {
       const stored: StoredMood = { id: m.id, at: Date.now() }
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stored)) } catch {}
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stored)) } catch { /* Storage is optional. Keep the current session in memory. */ }
       setMood(stored)
       applySkyClass(m.id)
       useMindSpaceStore.getState().setMood(m.id)

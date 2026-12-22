@@ -102,7 +102,8 @@ function RightNowCanvas({ stateRef, scaleRef, phaseLabelRef, remainingRef }: RNC
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2 + rot
           const x = CX + Math.cos(a) * r, y = CY + Math.sin(a) * r
-          i === 0 ? ctx2.moveTo(x, y) : ctx2.lineTo(x, y)
+          if (i === 0) ctx2.moveTo(x, y)
+          else ctx2.lineTo(x, y)
         }
         ctx2.closePath(); ctx2.strokeStyle = hslA(1); ctx2.lineWidth = lw; ctx2.stroke(); ctx2.restore()
       }

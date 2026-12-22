@@ -1,0 +1,188 @@
+.letter[open] {
+  display: block;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: linear-gradient(#031731ae, transparent 47%, #0618326b);
+  color: var(--milk);
+  text-align: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.letter::backdrop {
+  background: transparent;
+}
+.letter[data-part='1'] {
+  background: linear-gradient(#091b37ba, #162f4455, #091729ba);
+}
+.letterTop,
+.letterEnd {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 1;
+}
+.letterTop {
+  top: var(--margin);
+}
+.letterEnd {
+  bottom: 8%;
+  justify-content: center;
+  gap: 24px;
+}
+.steering {
+  position: absolute;
+  inset: 29% 0 0;
+  touch-action: none;
+  cursor: grab;
+}
+.steering:active {
+  cursor: grabbing;
+}
+main:has(.letter) :is(header, section, nav, footer, .journey) {
+  visibility: hidden;
+  opacity: 0;
+}
+main:has(.letter)::after {
+  opacity: 0;
+}
+.letter {
+  container-type: size;
+}
+.letter .verse {
+  padding: max(70px, 12cqh) 12px 16px;
+  text-shadow: 0 1px 8px #071623;
+}
+.letter[data-part='1'] .verse {
+  min-height: 100%;
+  display: grid;
+  align-content: center;
+  padding-top: max(70px, 11cqh);
+  gap: 2cqh;
+}
+.verse h2 {
+  font: 400 clamp(27px, min(8.7vw, 6cqh), 68px)/1 var(--serif);
+  letter-spacing: -0.03em;
+  margin: 0;
+  outline: none;
+}
+.letter:not([data-part='1']) h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.letter .verse p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 14px auto;
+}
+.letter .verse button {
+  margin: auto;
+}
+.letter .note {
+  width: min(88vw, clamp(202px, 42cqh, 405px));
+  aspect-ratio: 1/1.41421356;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  margin: auto;
+  perspective: 1100px;
+}
+.note .flap,
+.note .writing {
+  background: linear-gradient(115deg, #fffbed, #f5e6ce);
+  box-shadow: 0 12px 34px #09192c44;
+}
+.note .flap {
+  transform-origin: bottom;
+  z-index: 1;
+  background: linear-gradient(0deg, #e5d6bc, #f8eed9 4%, #fffbec);
+}
+.note .writing {
+  min-height: 0;
+  padding: 6% 8%;
+  border-top: 1px solid #fffdf2;
+}
+.note textarea {
+  font: italic clamp(18px, 3cqh, 26px)/1.45 var(--serif);
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: #1c3443;
+  resize: none;
+  border: none;
+  padding: 0;
+  background: repeating-linear-gradient(
+    transparent 0 calc(1.45em - 1px),
+    #52626929 calc(1.45em - 1px) 1.45em
+  );
+}
+.note textarea:focus-visible {
+  outline: 1px solid #606d70;
+  outline-offset: 6px;
+}
+.note textarea::placeholder {
+  color: #56636b;
+}
+.letter form[data-covering='true'] :is(button, p),
+.verse:has([data-covering='true']) h2 {
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+.letter[data-part='5'] .letterEnd {
+  gap: 16px;
+}
+.letterEnd button:not(.primary),
+.letterTop button,
+.letter[data-part='3'] p {
+  background: #09273c9e;
+  color: white;
+  border-radius: 24px;
+  padding: 10px 14px;
+  width: fit-content;
+}
+.letter .letterEnd {
+  bottom: max(12px, 4cqh);
+}
+@container (height < 540px) {
+  .letter .letterTop {
+    top: 6px;
+  }
+  .letter[data-part='1'] .verse {
+    padding-top: 52px;
+  }
+  .letter .verse p {
+    margin: 6px auto;
+  }
+}
+@container (height < 405px) {
+  .letter[data-part='1'] .verse {
+    padding-top: 50px;
+    gap: 0;
+  }
+  .letter[data-part='1'] h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .letter .note {
+    width: 190px;
+  }
+  .letter .verse p {
+    font-size: 12px;
+  }
+}
+
+/* Keep the writing scrim off the paper once the sheet enters the scene. */
+.letter[open]:not([data-part='1']) {
+  background: linear-gradient(#03173154, transparent 17%, transparent 84%, #06183240);
+}

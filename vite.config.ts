@@ -8,13 +8,7 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
     rollupOptions: {
-      output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-three': ['three', '@react-three/fiber', '@react-three/drei'],
-          'vendor-post': ['@react-three/postprocessing'],
-        },
-      },
+      input: ["index.html", "practices.html"],
     },
   },
 })

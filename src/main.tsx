@@ -1,28 +1,877 @@
-import { StrictMode } from 'react'
+import { Letter } from './Letter'
+import { lines, years } from './ocean/genesis'
+import { ages } from './Ages'
+import { DriftControls, MotionButton } from './DriftControls'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import '../_cdn-archive/styles.css'
-import '../_cdn-archive/topshelf.css'
-import '../_cdn-archive/atmosphere.css'
-import '../_cdn-archive/ground.css'
-import '../_cdn-archive/tools.css'
-import '../_cdn-archive/companion.css'
-import '../_cdn-archive/moodcheck.css'
-import '../_cdn-archive/premium.css'
-import '../_cdn-archive/mobile.css'
-import './memory'           // side-effect: restores last scene, fires welcome-back event
-import './timeofday'        // side-effect: applies time-of-day CSS vars, updates every minute
-import { initLoader, initCursor, setupReveals } from './premium'
-import { initFrameIntro } from './frameintro'
-import App from './App.tsx'
+import { ocean } from './ocean'
+import { depthAtScroll, scrollAtDepth } from './deep/plan'
+import { tide } from './tide'
+import './ocean.css'
+import './arrival.css'
+import './shore.css'
+import { driftDepth } from './ocean/drift'
 
-initLoader()
-initCursor()
-setupReveals()
-initFrameIntro()
+import { stops, nearestStop, railProgress } from './ocean/route'
+import { Chart } from './Chart'
+import { Mark, Compass, Light } from './Mark'
+import '@fontsource/instrument-serif/latin-400.css'
+import '@fontsource/instrument-serif/latin-400-italic.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+function travel(depth: number) {
+  // The renderer controls easing, so native scrolling stays interruptible.
+  window.scrollTo({
+    top: (document.documentElement.scrollHeight - innerHeight) * scrollAtDepth(depth),
+    behavior: 'instant',
+  })
+}
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+// Controls that are still fading back in cannot take focus, so keep offering it.
+function giveFocus(target: { current: HTMLElement | null }) {
+  let tries = 0
+  const timer = window.setInterval(() => {
+    target.current?.focus({ preventScroll: true })
+    if (document.activeElement === target.current || ++tries > 50) clearInterval(timer)
+  }, 40)
+  return () => clearInterval(timer)
+}
+// Private browsing can deny access even to the sessionStorage getter.
+function openingSeen(action: 'read' | 'remember' | 'forget') {
+  try {
+    if (action === 'read') return sessionStorage.getItem('formed') === 'yes'
+    if (action === 'remember') sessionStorage.setItem('formed', 'yes')
+    else sessionStorage.removeItem('formed')
+  } catch {
+    // The choice lasts only for this page when storage is unavailable.
+  }
+  return false
+}
+
+export function Sanctuary() {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const scene = useRef<ReturnType<typeof ocean>>()
+  const [paused, pause] = useState(motion.matches)
+  const [writing, write] = useState(false)
+  const [gliding, glide] = useState(false)
+  const [drifting, drift] = useState(false)
+  const [frozen, freeze] = useState(false)
+  const seconds = useRef(0)
+  const hold = useRef(false)
+  const previousLap = useRef(0)
+  // The opening plays once in a visit, and never when motion is unwelcome.
+  const [forming, setForming] = useState(() => !motion.matches && !openingSeen('read'))
+  const title = useRef<HTMLHeadingElement>(null)
+  const skip = useRef<HTMLButtonElement>(null)
+  const announce = useRef<HTMLSpanElement>(null)
+  const age = useRef<HTMLElement>(null)
+  const moment = useRef<[seconds: number, held: number]>([0, 0])
+  const focusAfterOpening = useRef(forming)
+  const initialOpening = useRef(forming)
+  const veil = useRef<HTMLDivElement>(null)
+  const boatButton = useRef<HTMLButtonElement>(null)
+  const explore = useRef<HTMLButtonElement>(null)
+  const mixer = useRef<HTMLButtonElement>(null)
+  const routes = useRef<HTMLDialogElement>(null)
+  const [raining, rain] = useState(false)
+  const [resting, rest] = useState(false)
+  const [night, moon] = useState(false)
+  const [atlas, openAtlas] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [loading, load] = useState(false)
+  const [shimmer, setShimmer] = useState(0.54)
+  const strings = 0.48
+  const [quiet, hide] = useState(false)
+  const [sound, play] = useState(false)
+  const [music, setMusic] = useState(0.62)
+  const [surf, setSurf] = useState(0.55)
+  const [mix, setMix] = useState(false)
+  const [audioError, setError] = useState(false)
+  useEffect(
+    () => audio.current?.level(music, surf, strings, shimmer),
+    [music, surf, strings, shimmer],
+  )
+  const [still, setStill] = useState(false)
+  const audio = useRef<ReturnType<typeof tide>>()
+  const [diving, dive] = useState(false)
+  const [zone, setZone] = useState(0)
+  const position = useRef(0)
+  const guided = useRef(false)
+  const [hasStars, enableNight] = useState(false)
+  const view = useRef<HTMLButtonElement>(null)
+  const meter = useRef<SVGSVGElement>(null)
+  useEffect(() => {
+    if (!ready) return
+    if (!forming && focusAfterOpening.current) {
+      focusAfterOpening.current = false
+      return giveFocus(title)
+    }
+  }, [ready, forming])
+  useEffect(() => {
+    const analyser = audio.current?.analyser
+    if (!sound || !analyser || !meter.current || quiet || motion.matches) return
+    const bins = new Uint8Array(analyser.frequencyBinCount)
+    const bars = Array.from(meter.current.querySelectorAll('path'))
+    const cuts = [1, 3, 6, 11, 19, 34, 75]
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      analyser.getByteFrequencyData(bins)
+      bars.forEach((bar, i) => {
+        let peak = 0
+        for (let j = cuts[i]; j < cuts[i + 1]; j++) peak = Math.max(peak, bins[j])
+        bar.style.transform = 'scaleY(' + (0.16 + peak / 255) + ')'
+      })
+    }, 75)
+    return () => {
+      clearInterval(timer)
+      bars.forEach((bar) => bar.style.removeProperty('transform'))
+    }
+  }, [sound, quiet])
+  useEffect(() => {
+    const el = canvas.current!
+    const fallback = () => {
+      write(false)
+      glide(false)
+      scene.current?.dispose()
+      scene.current = undefined
+      position.current = 0
+      openAtlas(false)
+      hide(false)
+      setReady(true)
+      audio.current?.calm()
+      setStill(true)
+      setForming(false)
+      el.parentElement?.style.removeProperty('--intro')
+      el.parentElement?.style.removeProperty('--progress')
+      moon(false)
+      dive(false)
+      setZone(0)
+      audio.current?.descend(0)
+    }
+    const start = () => setReady(true)
+    const stars = () => enableNight(true)
+    el.addEventListener('nightready', stars)
+    el.addEventListener('oceanready', start)
+    el.addEventListener('webglcontextlost', fallback)
+    el.addEventListener('oceanerror', fallback)
+    let count: ReturnType<typeof ages> | undefined
+    try {
+      scene.current = ocean(
+        el,
+        motion.matches,
+        (value) => {
+          dive(value > 0.075)
+          setZone(nearestStop(value))
+          el.parentElement?.style.setProperty('--progress', String(railProgress(value)))
+          el.parentElement?.style.setProperty('--intro', String(Math.min(1, value / 0.075)))
+          position.current = value
+          audio.current?.descend(value)
+        },
+        (x) => audio.current?.accent(x),
+        (kind, strength) => audio.current?.cue?.(kind, strength),
+        initialOpening.current
+          ? (t, held) => {
+              if (t < 0) {
+                setForming(false)
+                audio.current?.calm()
+                return
+              }
+              moment.current = [t, held]
+              audio.current?.follow(t, held)
+              const el = veil.current
+              if (!el) return
+              if (age.current) (count ??= ages(age.current))(years(t, held))
+              const caption = lines.find(line => t > line.from && t < line.to)?.text ?? ''
+              if (announce.current && announce.current.textContent !== caption) {
+                announce.current.textContent = caption
+              }
+              Array.from(el.querySelectorAll('p')).forEach((p, i) => {
+                const on = t > lines[i].from && t < lines[i].to
+                if (p.dataset.on !== String(on)) p.dataset.on = String(on)
+              })
+            }
+          : undefined,
+      )
+    } catch (error) {
+      console.warn('Ocean renderer unavailable', error)
+      fallback()
+    }
+    const scroll = () => {
+      if (guided.current || el.parentElement?.dataset.resting === 'true') return
+      const span = document.documentElement.scrollHeight - innerHeight
+      const value = span > 0 ? depthAtScroll(Math.min(1, Math.max(0, scrollY / span))) : 0
+      scene.current?.seek(value)
+    }
+    scroll()
+    window.addEventListener('scroll', scroll, { passive: true })
+    window.addEventListener('resize', scroll)
+    const reduce = () => pause(motion.matches)
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        rest(false)
+        drift(false)
+        glide(false)
+        hide(false)
+        setMix(false)
+      }
+    }
+    motion.addEventListener('change', reduce)
+    window.addEventListener('keydown', escape)
+    return () => {
+      audio.current?.stop()
+      window.removeEventListener('scroll', scroll)
+      window.removeEventListener('resize', scroll)
+      scene.current?.dispose()
+      motion.removeEventListener('change', reduce)
+      window.removeEventListener('keydown', escape)
+      el.removeEventListener('oceanready', start)
+      el.removeEventListener('nightready', stars)
+      el.removeEventListener('webglcontextlost', fallback)
+      el.removeEventListener('oceanerror', fallback)
+    }
+  }, [])
+  useEffect(() => {
+    if (!forming) return
+    // A stray nudge should not end it. A deliberate push does.
+    let push = 0, finger = 0
+    const impatient = (e: WheelEvent | TouchEvent) => {
+      if (e instanceof WheelEvent) push += Math.abs(e.deltaY)
+      else {
+        const y = e.touches[0].clientY
+        if (e.type === 'touchstart') push = 0
+        else push += Math.abs(y - finger) * 2
+        finger = y
+      }
+      if (push > 1100) scene.current?.skip()
+    }
+    const escapeOpening = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') scene.current?.skip()
+    }
+    window.scrollTo(0, 0)
+    window.addEventListener('wheel', impatient, { passive: true })
+    window.addEventListener('touchstart', impatient, { passive: true })
+    window.addEventListener('touchmove', impatient, { passive: true })
+    window.addEventListener('keydown', escapeOpening)
+    return () => {
+      window.removeEventListener('wheel', impatient)
+      window.removeEventListener('touchstart', impatient)
+      window.removeEventListener('touchmove', impatient)
+      window.removeEventListener('keydown', escapeOpening)
+    }
+  }, [forming])
+  useEffect(() => {
+    hold.current = drifting && frozen
+    scene.current?.pause(paused || resting || still || atlas || hold.current)
+  }, [paused, resting, still, atlas, drifting, frozen])
+  useEffect(() => {
+    if (!quiet || frozen || motion.matches) return
+    const root = canvas.current?.parentElement
+    if (!root) return
+    let timer = 0
+    function reveal() {
+      root?.removeAttribute('data-idle')
+      clearTimeout(timer)
+      timer = window.setTimeout(() => root?.setAttribute('data-idle', 'true'), 3900)
+    }
+    reveal()
+    window.addEventListener('resize', reveal)
+    window.addEventListener('wheel', reveal)
+    window.addEventListener('pointermove', reveal)
+    window.addEventListener('pointerdown', reveal)
+    window.addEventListener('keydown', reveal)
+    return () => {
+      clearTimeout(timer)
+      root.removeAttribute('data-idle')
+      window.removeEventListener('resize', reveal)
+      window.removeEventListener('wheel', reveal)
+      window.removeEventListener('pointermove', reveal)
+      window.removeEventListener('pointerdown', reveal)
+      window.removeEventListener('keydown', reveal)
+    }
+  }, [quiet, frozen])
+  // With the living sea, the sound follows the same sky that is seen. Without it,
+  // the buttons speak to the sound directly.
+  useEffect(() => {
+    if (scene.current) scene.current.rain(raining)
+    else audio.current?.rain(raining)
+  }, [raining])
+  useEffect(() => {
+    if (scene.current) scene.current.light(night)
+    else audio.current?.light(night)
+  }, [night])
+  useEffect(() => {
+    if (!sound) return
+    const hear = () => { if (scene.current) audio.current?.sky(scene.current.sky) }
+    hear()
+    const timer = window.setInterval(hear, 250)
+    return () => clearInterval(timer)
+  }, [sound])
+  // Closing a layer returns the keyboard to the button that opened it.
+  const layers = useRef({ away: false, mix: false })
+  useEffect(() => {
+    const away = gliding || drifting || atlas
+    const target = layers.current.away && !away ? explore : layers.current.mix && !mix && !away ? mixer : null
+    layers.current = { away, mix }
+    if (target) return giveFocus(target)
+  }, [gliding, drifting, atlas, mix])
+  useEffect(() => {
+    scene.current?.glide(gliding)
+    if (!gliding) return
+    travel(0)
+    if (still) {
+      glide(false)
+      hide(false)
+    }
+  }, [gliding, still])
+  function navigate(i: number) {
+    scene.current?.center()
+    drift(false)
+    openAtlas(false)
+    hide(false)
+    if (atlas || drifting) requestAnimationFrame(() => travel(stops[i].depth))
+    else travel(stops[i].depth)
+  }
+  function positionDrift(elapsed: number) {
+    seconds.current = elapsed
+    const lap = Math.floor((elapsed + 32) / 96)
+    if (lap !== previousLap.current) {
+      if (canvas.current?.dataset.stars === 'true') moon((v) => !v)
+      previousLap.current = lap
+    }
+    scene.current?.seek(driftDepth(elapsed))
+  }
+  useEffect(() => {
+    if (!drifting) {
+      freeze(false)
+      return
+    }
+    if (paused || still || atlas) {
+      drift(false)
+      return
+    }
+    scene.current?.center()
+    guided.current = true
+    previousLap.current = 0
+    seconds.current = 0
+    let previous = performance.now(),
+      frame = 0
+    function advance(now: number) {
+      if (!document.hidden && !hold.current)
+        positionDrift(seconds.current + Math.max(0, Math.min(0.25, (now - previous) / 1000)))
+      previous = now
+      frame = requestAnimationFrame(advance)
+    }
+    function cancel() {
+      hide(false)
+      drift(false)
+    }
+    function key(event: KeyboardEvent) {
+      if (
+        event.target instanceof HTMLInputElement ||
+        (event.target instanceof HTMLButtonElement && event.key === ' ')
+      )
+        return
+      if (
+        ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Escape', ' '].includes(
+          event.key,
+        )
+      )
+        cancel()
+    }
+    frame = requestAnimationFrame(advance)
+    window.addEventListener('wheel', cancel, { passive: true })
+    window.addEventListener('touchmove', cancel, { passive: true })
+    window.addEventListener('keydown', key)
+    return () => {
+      guided.current = false
+      travel(position.current)
+      cancelAnimationFrame(frame)
+      window.removeEventListener('wheel', cancel)
+      window.removeEventListener('touchmove', cancel)
+      window.removeEventListener('keydown', key)
+    }
+  }, [drifting, paused, still, atlas])
+  function toggle() {
+    setError(false)
+    load(!sound)
+    setMix(false)
+    if (sound) audio.current?.stop()
+    else {
+      try {
+        audio.current = tide(
+          () => {
+            audio.current?.stop()
+            audio.current = undefined
+            play(false)
+            setError(true)
+            load(false)
+            setMix(false)
+          },
+          () => load(false),
+        )
+        audio.current.level(music, surf, strings, shimmer)
+        if (scene.current) audio.current.sky(scene.current.sky)
+        else {
+          audio.current.light(night)
+          audio.current.rain(raining)
+        }
+        audio.current.descend(position.current)
+      } catch {
+        load(false)
+        setError(true)
+        return
+      }
+    }
+    if (sound) audio.current = undefined
+    play(!sound)
+  }
+  return (
+    <main
+      className={quiet ? 'quiet' : ''}
+      data-resting={resting}
+      data-raining={raining}
+      data-gliding={gliding}
+      data-drifting={drifting}
+      data-still={still}
+      data-ready={ready}
+      data-forming={forming}
+      data-night={night}
+      data-deep={diving}
+    >
+      <canvas
+        hidden={still}
+        ref={canvas}
+        aria-label={
+          !diving && !gliding
+            ? 'Pale Dolomite peaks rising from ' + (night ? 'a moonlit sea' : raining ? 'a rainy sea' : 'a bright turquoise sea')
+            : stops[zone].description
+        }
+        onClick={() => setMix(false)}
+      />
+      {!initialOpening.current && (
+        <div className="loader" role="status" aria-hidden={ready}>
+          <Mark />
+          <span>MindSpace</span>
+          <span aria-hidden="true" className="horizon" />
+        </div>
+      )}
+      {forming && !still && (
+        <div className="forming" ref={veil}>
+          <div className="brand" aria-hidden="true">
+            <Mark />
+            MindSpace
+          </div>
+          <div className="story" aria-hidden="true">
+            {lines.map((line) => (
+              <p key={line.text}>{line.text}</p>
+            ))}
+            <div className="age">
+              <b ref={age} />
+              <small>years ago</small>
+              <strong>Today</strong>
+            </div>
+          </div>
+          <span className="openingCaption">Loading. The Earth forms: fire, rain, a world of water, then the mountains.</span>
+          <span ref={announce} className="openingCaption" role="status" aria-atomic="true" />
+          <div className="ways">
+            <button
+              aria-pressed={sound}
+              disabled={loading}
+              onClick={() => {
+                toggle()
+                if (!sound) audio.current?.form?.(...moment.current)
+              }}
+            >
+              {sound ? 'Sound on' : 'Turn on sound'}
+            </button>
+            <button
+              ref={skip}
+              className="skip"
+              onClick={() => {
+                // Whoever skips once is spared the repeat on the next reload.
+                openingSeen('remember')
+                scene.current?.skip()
+              }}
+            >
+              Skip
+            </button>
+          </div>
+        </div>
+      )}
+      <header>
+        <div className="brand">
+          <Mark />
+          MindSpace
+        </div>
+        <div className="actions">
+          {!still && (
+            <>
+              {!diving && (
+                <button className="weather" aria-pressed={raining} onClick={() => rain(!raining)}>
+                  <svg width="23" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 14a4 4 0 1 1 .35-8A6 6 0 0 1 18 8a3.2 3.2 0 1 1 .3 6H16M9 13l-2 4m6-4-4 8m7-4-2 4" />
+                  </svg>
+                  Rain
+                </button>
+              )}
+              <button
+                className="light circle"
+                disabled={!hasStars}
+                aria-label={night ? 'Daylight' : 'Moonlight'}
+                title={night ? 'Daylight' : 'Moonlight'}
+                onClick={() => moon(!night)}
+              >
+                <Light night={night} />
+              </button>
+            </>
+          )}
+          <button
+            className="explore"
+            ref={explore}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setMix(false)
+              routes.current?.showModal()
+            }}
+          >
+            Explore
+            <svg width="24" height="16" viewBox="0 0 24 16" aria-hidden="true">
+              <path d="M1 5h22M1 11h22" />
+            </svg>
+          </button>
+        </div>
+      </header>
+      <dialog
+        className="routes"
+        ref={routes}
+        aria-labelledby="routes-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget || (e.target as Element).closest('button'))
+            routes.current?.close()
+        }}
+      >
+        <div>
+          <div className="routeTitle">
+            <h2 id="routes-title">Explore</h2>
+            <button aria-label="Close exploration menu">×</button>
+          </div>
+          {!still && (
+            <>
+              <button
+                onClick={() => {
+                  setMix(false)
+                  openAtlas(true)
+                }}
+              >
+                <Compass />
+                Atlas
+              </button>
+              {!paused && (
+                <button
+                  className="driftLink"
+                  onClick={() => {
+                    drift(true)
+                    hide(true)
+                    setMix(false)
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="M4.5 2.5 15 9 4.5 15.5Z" />
+                  </svg>
+                  Begin drift
+                </button>
+              )}
+              {!paused && (
+                <button
+                  className="glide"
+                  onClick={() => {
+                    glide(true)
+                    hide(true)
+                    setMix(false)
+                  }}
+                >
+                  <svg width="23" height="20" viewBox="0 0 24 20" aria-hidden="true">
+                    <path d="M1 14Q6 9 11 13T23 13M1 18Q6 13 11 17T23 17M5 7L19 1L14 10L11 6Z" />
+                  </svg>
+                  Free glide
+                </button>
+              )}
+
+              {!motion.matches && (
+                <button
+                  onClick={() => {
+                    openingSeen('forget')
+                    location.reload()
+                  }}
+                >
+                  <span aria-hidden="true">↺</span>
+                  Watch it form
+                </button>
+              )}
+              <button onClick={() => navigate(diving ? 0 : 1)}>
+                <span aria-hidden="true">{diving ? '↑' : '↓'}</span>
+                {diving ? 'Surface' : 'Waterline'}
+              </button>
+            </>
+          )}
+          {paused && !still && <p>Resume motion to drift or glide.</p>}
+          <a href="./practices.html">
+            Practices <span>↗</span>
+          </a>
+          <a className="creditsLink" href="./credits.html">Credits and sources</a>
+        </div>
+      </dialog>
+      {!still && (
+        <nav aria-label="Ocean locations">
+          {stops.map((stop, i) => (
+            <button
+              key={stop.name}
+              style={{ '--stop': i } as React.CSSProperties}
+              aria-label={stop.name}
+              aria-current={i === zone ? 'location' : undefined}
+              onClick={() => navigate(i)}
+            >
+              <span>{night && i === 0 ? 'Moonlight' : stop.name}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+      <section className="shore" aria-hidden={diving || drifting || writing || quiet}>
+        <h1 ref={title} tabIndex={-1}>
+          <span>Infinite</span> <em>Ocean</em>
+        </h1>
+        <p className="origin">These mountains were once a reef, under a warm sea.</p>
+        <div className="choices">
+          {!still && (
+            <button
+              ref={boatButton}
+              className="primary"
+              onClick={() => {
+                travel(0)
+                scene.current?.center()
+                setMix(false)
+                write(true)
+              }}
+            >
+              <svg width="21" height="18" viewBox="0 0 24 20" aria-hidden="true">
+                <path d="M0 8l11 3-5 5zm24 0-6 8H7l5-5zM6 8l6-7 6 7-6 2z" />
+              </svg>
+              Fold a paper boat
+            </button>
+          )}
+          {still && (
+            <button
+              className="primary"
+              onClick={() => {
+                rest(true)
+                hide(true)
+                view.current?.focus()
+              }}
+            >
+              Enter stillness
+            </button>
+          )}
+        </div>
+      </section>
+      {!still && (
+        <button
+          className="journey"
+          onClick={() => {
+            if (drifting) drift(false)
+            else navigate(diving ? 0 : 3)
+          }}
+        >
+          <span>{drifting ? 'Stop drift' : diving ? 'Return to surface' : 'Scroll to dive'}</span>
+          <svg
+            width="16"
+            height="20"
+            viewBox="0 0 16 20"
+            aria-hidden="true"
+            style={{ transform: diving ? 'rotate(180deg)' : '' }}
+          >
+            <path d="M8 2v16m-6-6 6 6 6-6" />
+          </svg>
+        </button>
+      )}
+      {diving && !quiet && !drifting && (
+        <div className="chapter" key={zone} data-zone={zone}>
+          <small>0{zone + 1} / 06</small>
+          {night && zone === 0 ? 'Moonlight' : stops[zone].name}
+        </div>
+      )}
+      {audioError && (
+        <div role="status" className="mixer">
+          Audio unavailable. Try again.
+        </div>
+      )}
+      {mix && !quiet && (
+        <aside className="mixer" aria-label="Sound mix">
+          <h2>Soundscape</h2>
+          <label>
+            Music
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step=".01"
+              value={music}
+              onChange={(e) => setMusic(+e.target.value)}
+            />
+          </label>
+          <label>
+            Details
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step=".01"
+              value={shimmer}
+              onChange={(e) => setShimmer(+e.target.value)}
+            />
+          </label>
+          <label>
+            Sea
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step=".01"
+              value={surf}
+              onChange={(e) => setSurf(+e.target.value)}
+            />
+          </label>
+          <div>
+
+            <button onClick={() => setMix(false)}>Done</button>
+          </div>
+        </aside>
+      )}
+      {gliding && (
+        <div className="pilot">
+          <button
+            className="stop"
+            onClick={() => {
+              glide(false)
+              hide(false)
+            }}
+          >
+            ← Exit glide
+          </button>
+          <div className="guidance">
+            <span>Drag to look around</span>
+            <span className="wheelHint">Scroll to change height</span>
+            <span className="touchHint">Use + and − to change height</span>
+          </div>
+          <div className="conditions">
+            <MotionButton paused={paused} onPause={() => pause(!paused)} />
+            <button
+              aria-label={sound ? 'Mute ocean' : 'Enable ocean sound'}
+              onClick={toggle}
+              aria-pressed={sound}
+            >
+              <svg width="21" height="20" viewBox="0 0 21 20" aria-hidden="true">
+                <path d="M1 8H5L10 4V16L5 12H1Z" />
+                <path d={sound ? 'M13 6Q17 10 13 14M16 3Q23 10 16 17' : 'M14 8L19 13M19 8L14 13'} />
+              </svg>
+            </button>
+            <button
+              aria-label={night ? 'Daylight' : 'Moonlight'}
+              disabled={!hasStars}
+              onClick={() => moon(!night)}
+            >
+              <Light night={night} />
+            </button>
+          </div>
+          <div className="altitude">
+            <button aria-label="Fly lower" onClick={() => scene.current?.lift(-0.42)}>
+              −
+            </button>
+            <button aria-label="Recenter view" onClick={() => scene.current?.center()}>
+              <Compass />
+            </button>
+            <button aria-label="Fly higher" onClick={() => scene.current?.lift(0.42)}>
+              +
+            </button>
+          </div>
+        </div>
+      )}
+      {drifting && quiet && (
+        <DriftControls
+          seconds={seconds}
+          zone={zone}
+          frozen={frozen}
+          freeze={() => freeze((v) => !v)}
+          seek={(t) => positionDrift(96 * Math.floor(seconds.current / 96) + t)}
+        />
+      )}
+      {drifting && quiet && (
+        <button
+          className="stop"
+          onClick={() => {
+            drift(false)
+            hide(false)
+          }}
+        >
+          ◻ Stop drift
+        </button>
+      )}
+      <footer>
+        <button className="sound" onClick={toggle} aria-pressed={sound} aria-busy={loading}>
+          <svg ref={meter} width="26" height="24" aria-hidden="true">
+            {[5, 12, 19, 9, 16, 6].map((h, i) => (
+              <path key={i} d={`M${3 + i * 4} ${12 - h / 2}v${h}`} />
+            ))}
+          </svg>
+          Sound {sound ? 'on' : 'off'}
+        </button>
+        {sound && (
+          <button className="mixButton" ref={mixer} aria-expanded={mix} onClick={() => setMix(!mix)}>
+            Mix
+          </button>
+        )}
+        {!still && (
+          <button className="pause" onClick={() => (drifting ? freeze(!frozen) : pause(!paused))}>
+            <span aria-hidden="true">{paused || frozen ? '▷' : 'Ⅱ'}</span>
+            {paused || frozen ? 'Resume' : 'Pause'}
+          </button>
+        )}
+        <button
+          ref={view}
+          className="view"
+          onClick={() => {
+            if (gliding) glide(false)
+            rest(!quiet && !diving && !gliding && !drifting)
+            hide(!quiet)
+            setMix(false)
+          }}
+        >
+          {quiet ? 'Show controls' : !diving && !still ? 'Enter stillness' : 'Hide controls'}
+          <svg width="18" height="18" aria-hidden="true">
+            <path d="M1 6V1H6M12 1H17V6M17 12V17H12M6 17H1V12" />
+          </svg>
+        </button>
+      </footer>
+      {writing && scene.current && (
+        <Letter
+          calm={paused}
+          paused={paused}
+          onPause={() => pause(!paused)}
+          stage={scene.current.stage}
+          trace={scene.current.trace}
+          steer={scene.current.steer}
+          accent={(x) => audio.current?.accent(x)}
+          sound={sound}
+          toggle={toggle}
+          close={() => {
+            scene.current?.stage(0)
+            write(false)
+            giveFocus(boatButton)
+          }}
+        />
+      )}
+      {atlas && (
+        <Chart active={zone} night={night} close={() => openAtlas(false)} select={navigate} />
+      )}
+    </main>
+  )
+}
+createRoot(document.getElementById('root')!).render(<Sanctuary />)

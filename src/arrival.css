@@ -1,0 +1,334 @@
+/* A single open view. The upper title and the invitation frame the waterline. */
+main[data-deep='false'] nav {
+  visibility: hidden;
+  pointer-events: none;
+}
+main > section {
+  inset: 0;
+  transform: none;
+  text-align: center;
+  width: auto;
+}
+main section h1 {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  transform: translateY(calc(-50% - var(--intro) * 45px));
+  margin: 0;
+  white-space: nowrap;
+  text-shadow: 0 3px 42px #12375466;
+}
+main h1 em {
+  display: inline;
+  margin: 0;
+  color: #fff9e9;
+}
+main .choices {
+  position: absolute;
+
+  left: 50%;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  white-space: nowrap;
+}
+.choices p {
+  text-shadow:
+    0 2px 12px #001224,
+    0 0 30px #001632;
+}
+.choices .primary {
+  gap: 12px;
+  padding: 0 24px;
+  box-shadow: 0 8px 36px #00162930;
+}
+.weather {
+  gap: 7px;
+}
+.weather[aria-pressed='true'] svg {
+  fill: #b5e9ff42;
+}
+.weather[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.actions .circle {
+  background: none;
+  border: none;
+}
+.actions {
+  gap: clamp(14px, 1.8vw, 28px);
+}
+.explore {
+  gap: 15px;
+}
+.routes {
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: none;
+  background: #071e31e8;
+  backdrop-filter: blur(18px);
+  color: var(--milk);
+  width: min(430px, 100%);
+  max-width: none;
+  max-height: 100dvh;
+  height: 100dvh;
+}
+.routes::backdrop {
+  background: #081c2e55;
+}
+.routes > div {
+  padding: var(--margin) clamp(22px, 4vw, 52px) 28px;
+}
+.routeTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8vh;
+}
+.routeTitle h2 {
+  font: 42px var(--serif);
+}
+.routeTitle button {
+  width: 44px;
+  font-size: 28px;
+  font-weight: 250;
+}
+.routes > div > :is(button, a) {
+  border-top: 1px solid #e2eeff42;
+  justify-content: flex-start;
+  gap: 20px;
+  font-size: 18px;
+  min-height: 68px;
+  width: 100%;
+  text-shadow: none;
+}
+.routes > div > :is(button, a):hover {
+  transform: translateX(5px);
+}
+.routes a {
+  margin-top: 5vh;
+}
+.routes span {
+  width: 22px;
+}
+main .loader {
+  background: radial-gradient(ellipse at 48% 60%, #30566b, #071d32);
+}
+@media (prefers-reduced-motion: no-preference) {
+  main[data-ready='true'] .loader {
+    animation: openSea 0.85s ease forwards;
+  }
+  @keyframes openSea {
+    from {
+      visibility: visible;
+      opacity: 1;
+    }
+    to {
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+  main[data-ready='true'] section h1 {
+    animation: revealTitle 1.7s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  }
+  @keyframes revealTitle {
+    from {
+      opacity: 0;
+      letter-spacing: 0.015em;
+      filter: blur(5px);
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .routes[open] {
+    animation: openRoutes 0.4s ease-out;
+  }
+  @keyframes openRoutes {
+    from {
+      opacity: 0;
+      translate: 32px;
+    }
+  }
+}
+main.quiet[data-resting='true'] .view,
+main.quiet[data-resting='true'][data-idle] footer .view:not(:hover) {
+  pointer-events: auto;
+  opacity: 1;
+  background: #04182873;
+  padding: 0 15px;
+  border-radius: 36px;
+  cursor: pointer;
+}
+main.quiet[data-resting='true'] {
+  cursor: auto;
+}
+@media (max-aspect-ratio: 4/5) {
+  .actions {
+    gap: 10px;
+  }
+  .explore {
+    gap: 7px;
+  }
+  .actions .explore svg {
+    display: block !important;
+    width: 20px;
+  }
+  .weather svg {
+    width: 19px;
+  }
+}
+@media (max-width: 560px) {
+  .brand {
+    font-size: 17px;
+  }
+  .actions {
+    gap: 7px;
+  }
+  .weather {
+    gap: 5px;
+  }
+  .view svg {
+    display: none;
+  }
+  footer {
+    font-size: 12px;
+    gap: 12px;
+  }
+  .journey {
+    bottom: calc(var(--bottom) + 49px);
+  }
+}
+@media (max-height: 640px) {
+  .journey {
+    bottom: var(--bottom);
+  }
+}
+@media (max-height: 640px) and (max-width: 670px) {
+  .journey {
+    bottom: calc(var(--bottom) + 40px);
+  }
+}
+@media (max-width: 620px) {
+  .actions .weather:not(.circle) svg {
+    display: block;
+  }
+}
+.routes p {
+  color: #d1e6f2;
+  line-height: 1.6;
+  margin-top: 24px;
+}
+body:has([data-resting='true']) {
+  overflow: hidden;
+}
+@media (max-width: 360px) {
+  .actions .weather:not(.circle) svg {
+    display: none;
+  }
+}
+main:has(.letter[open]) > :is(header, section, nav, footer, .journey) {
+  transition: none;
+  visibility: hidden;
+}
+@media (max-width: 365px) {
+  footer {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .mixButton {
+    padding: 0 2px;
+  }
+}
+main[data-deep='false']::after {
+  background: linear-gradient(
+    #04163177,
+    transparent 23%,
+    transparent 48%,
+    #01163070 63%,
+    #02162cb0
+  );
+}
+main[data-ready] section h1 {
+  top: 64%;
+  font-size: min(12.8vw, 13.2vh);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  word-spacing: 0.05em;
+}
+main[data-ready] section h1 em {
+  display: inline-block;
+}
+main[data-ready] .choices {
+  top: 80%;
+  gap: 13px;
+}
+main[data-ready] .choices p {
+  font: 500 11px DM;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+@media (max-width: 960px) {
+  main[data-ready] section h1 {
+    top: 60%;
+    font-size: min(15.5vw, 12vh);
+  }
+  main[data-ready] .choices {
+    top: 73.5%;
+    gap: 15px;
+  }
+}
+@media (max-height: 700px) {
+  main[data-ready] section h1 {
+    top: 62%;
+  }
+  main[data-ready] .choices {
+    top: 77%;
+  }
+  main[data-ready] .choices p {
+    display: none;
+  }
+}
+@media (max-height: 455px) {
+  main[data-ready] section h1 {
+    top: 58%;
+    font-size: min(14vw, 12vh);
+  }
+  main[data-ready] .choices {
+    top: 74%;
+  }
+}
+
+main[data-still='true'] {
+  background-position: center;
+}
+@media (max-aspect-ratio: 9/10) {
+  main[data-still='true'] {
+    background-image: url('/ocean-portrait.webp');
+  }
+}
+@media (max-height: 640px) and (max-width: 670px) {
+  main[data-ready] .choices {
+    top: 72%;
+  }
+  main[data-ready] section h1 {
+    top: 59%;
+  }
+}
+@media (max-height: 460px) and (max-width: 670px) {
+  main[data-ready] .choices {
+    top: 69%;
+  }
+  main[data-ready] section h1 {
+    top: 54%;
+  }
+  .journey {
+    left: 50%;
+    bottom: var(--bottom);
+  }
+  .journey svg,
+  .view svg,
+  .sound svg {
+    display: none;
+  }
+}

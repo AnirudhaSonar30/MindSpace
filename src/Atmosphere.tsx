@@ -663,7 +663,7 @@ export function AtmosphereCanvas() {
       cancelAnimationFrame(animId)
       window.removeEventListener('resize', resize)
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   if (REDUCED_ATM) return null
   return <canvas ref={canvasRef} className="atm-canvas" aria-hidden="true" />
@@ -695,7 +695,7 @@ export function SceneSwitcher() {
       return () => { off(); clearTimeout(t1) }
     }
     return off
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   const pick = (id: string) => {
     sceneEngine.setScene(id)

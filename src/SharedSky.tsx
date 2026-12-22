@@ -198,7 +198,7 @@ function loadLocal(): LocalNeuron[] {
   try { return JSON.parse(localStorage.getItem(LS_KEY) ?? 'null') || [] } catch { return [] }
 }
 function saveLocal(arr: LocalNeuron[]) {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(arr.slice(-MAX_LOCAL))) } catch {}
+  try { localStorage.setItem(LS_KEY, JSON.stringify(arr.slice(-MAX_LOCAL))) } catch { /* Storage is optional. Keep the current session in memory. */ }
 }
 
 /* ══════════════════════════════════════════════════════════════

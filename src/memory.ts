@@ -24,7 +24,7 @@ function load(): MemoryData {
 
 function save(patch: Partial<MemoryData>): MemoryData {
   const next = { ...load(), ...patch, updatedAt: Date.now() }
-  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* Storage is optional. Keep the current session in memory. */ }
   return next
 }
 
@@ -34,14 +34,14 @@ let lastSeen = 0
 try {
   visits  = parseInt(localStorage.getItem(VISIT_KEY) ?? '0', 10) || 0
   lastSeen = parseInt(localStorage.getItem(LAST_KEY)  ?? '0', 10) || 0
-} catch {}
+} catch { /* Keep the defaults for any unread counters. */ }
 
 const isReturning = visits > 0 && (Date.now() - lastSeen) > 6 * 60 * 1000
 visits++
 try {
   localStorage.setItem(VISIT_KEY, String(visits))
   localStorage.setItem(LAST_KEY,  String(Date.now()))
-} catch {}
+} catch { /* Storage is optional. Keep the current session in memory. */ }
 
 const mem = load()
 

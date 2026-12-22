@@ -161,7 +161,7 @@ export function Grounding() {
     raf = requestAnimationFrame(draw)
 
     return () => { cancelAnimationFrame(raf); ro.disconnect() }
-  }, [idx]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [idx])
 
   const addRipple = useCallback((x: number, y: number) => {
     const id = Date.now() + Math.random()

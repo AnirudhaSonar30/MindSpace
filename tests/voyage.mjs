@@ -1,0 +1,23 @@
+import { suite } from './site.mjs'
+import assert from 'node:assert/strict'
+await suite(async (open) => {
+  const { page, click, state, finish } = await open()
+  await click('Explore')
+  await click('Begin drift')
+  await state('drifting', true)
+  const slider = page.getByRole('slider', { name: 'Drift position' })
+  await page.waitForFunction(() => +document.querySelector('.transport input').value > 0.3)
+  await click('Pause drift')
+  await slider.focus()
+  await page.waitForTimeout(250)
+  const before = +(await slider.inputValue())
+  await page.waitForTimeout(350)
+  assert.equal(+(await slider.inputValue()), before)
+  await slider.press('ArrowRight')
+  await page.waitForFunction((x) => +document.querySelector('.transport input').value > x, before)
+  await click('Resume drift')
+  await click(/Stop drift/)
+  await state('drifting', false)
+  await page.locator('.explore:focus').waitFor()
+  await finish()
+})

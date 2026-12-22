@@ -40,7 +40,7 @@ type Prefs        = Partial<Record<ChannelId, { on: boolean; vol: number }>>
 // ─── Persistence ──────────────────────────────────────────────────────────────
 const PREF_KEY = 'mindspace.sound.v5'
 const loadP  = (): Prefs   => { try { return JSON.parse(localStorage.getItem(PREF_KEY) ?? 'null') ?? {} } catch { return {} } }
-const saveP  = (p: Prefs)  => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)) } catch {} }
+const saveP  = (p: Prefs)  => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)) } catch { /* Storage is optional. Keep the current session in memory. */ } }
 
 // ─── Noise buffers ────────────────────────────────────────────────────────────
 function makeWhite(ctx: AudioContext, secs = 6): AudioBuffer {

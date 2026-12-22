@@ -222,7 +222,7 @@ function drawWireframe(ctx: Ctx2D, st: ReturnType<typeof makeWireState>,
   st.verts.forEach(v => {
     const n2 = 1 + 0.08 * Math.sin(f * 0.022 + v.noisePh * 3) * (0.5 + breath * 0.5)
     const e2 = 1 + st.explode * 0.8
-    let x2 = v.base[0] * n2 * e2, y2 = v.base[1] * n2 * e2, z2 = v.base[2] * n2 * e2
+    const x2 = v.base[0] * n2 * e2, y2 = v.base[1] * n2 * e2, z2 = v.base[2] * n2 * e2
     const nx2 = x2 * cY2 + z2 * sY2; let nz2 = -x2 * sY2 + z2 * cY2
     const ny2 = y2 * cX2 - nz2 * sX2; nz2 = y2 * sX2 + nz2 * cX2
     const persp = 1 / (1 + nz2 * 0.35)
@@ -465,7 +465,7 @@ export function BreathingLab({ autoFocus, onExit }: BreathingLabProps) {
 
   const pickOrb = (id: string) => {
     setOrbStyle(id)
-    try { localStorage.setItem('mindspace.orbStyle.v3', id) } catch {}
+    try { localStorage.setItem('mindspace.orbStyle.v3', id) } catch { /* Storage is optional. Keep the current session in memory. */ }
   }
 
   const cadence = CADENCES.find(c => c.id === cadenceId) ?? CADENCES[0]

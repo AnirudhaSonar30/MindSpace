@@ -1,0 +1,49 @@
+Digital Life 3D project, University of Massachusetts Amherst, CC BY-NC 4.0
+https://creativecommons.org/licenses/by-nc/4.0/
+
+Model 72B juvenile green sea turtle
+Model 84A manta ray feeding
+Model 55A southern right whale
+
+We compressed the models and textures, adapted their animation and materials,
+and scaled them for this scene. These three models may not be used commercially.
+
+Fish specimens
+ffish.asia / floraZia.com, CC0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Living reefs — CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+We scaled and simplified the scans, adjusted the colours and baked new surface maps.
+
+Underwater Terrain - #AgisoftNatureChallenge — yuma.jp
+https://sketchfab.com/3d-models/underwater-terrain-agisoftnaturechallenge-56296264dad244eab43874fe8f419f99
+
+Coral, Okinawa  - #AgisoftNatureChallenge — yuma.jp
+https://sketchfab.com/3d-models/coral-okinawa-agisoftnaturechallenge-e170488423964924b6bf344c00332cf0
+
+Elkhorn Coral / Acropora palmata — Patric Lengacher
+https://sketchfab.com/3d-models/elkhorn-coral-acropora-palmata-ce0fdf05ab8c4a0e94015cf3798cbc45
+
+Pillar Coral (SCTLD) / Dendrogyra cylindricus — Patric Lengacher
+https://sketchfab.com/3d-models/pillar-coral-sctld-dendrogyra-cylindricus-9bffdf5527ef44efbc388aff747de9b2
+
+Coral Habitat Complexity: Black Point 09/14/16 — Lauren Olinger PhD
+https://sketchfab.com/3d-models/coral-habitat-complexity-black-point-091416-779161d1f4254e20a66f349c3414ab9a
+
+Great Star Coral (SCTLD) / Montastrea cavernosa — Patric Lengacher
+https://sketchfab.com/3d-models/great-star-coral-sctld-montastrea-cavernosa-4df3355143f8471189c8856daccaffc2
+
+Giant Barrel Sponge — Patric Lengacher
+https://sketchfab.com/3d-models/giant-barrel-sponge-14302a1d886d415c926476185dc64c85
+
+Long Ledges reef community — Matt Doggett
+https://sketchfab.com/3d-models/long-ledges-reef-community-8c4b2599d2e0468298f755972e083114
+
+Underwater Coral Reef Photogrametry 3D Scan — VIVID REALITY
+https://sketchfab.com/3d-models/underwater-coral-reef-photogrametry-3d-scan-ef94bf857d2a4af5b3691d19d57baaaa
+
+Sponges on ledges — Patric Lengacher, CC BY 4.0
+https://sketchfab.com/3d-models/a209e75ac3224b6fbdea473225564930
+https://creativecommons.org/licenses/by/4.0/
+We isolated one face, reshaped the edges, corrected colour and baked new maps.

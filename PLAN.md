@@ -1,3 +1,5 @@
+> The current sanctuary roadmap is in [SANCTUARY.md](SANCTUARY.md). This file covers the earlier practices app.
+
 # MindSpace — Transformation Plan
 ## From "a collection of tools" → "one living emotional universe"
 

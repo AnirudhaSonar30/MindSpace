@@ -1,0 +1,475 @@
+import * as THREE from 'three'
+import { surface } from './surface/surface'
+import { water } from './deep/water'
+import { descent, REEF_Z } from './deep/descent'
+import { scrollAtDepth } from './deep/plan'
+import { SEA } from './deep/light'
+import { sailboat } from './surface/sailboat'
+import { paperVessel } from './paper/boat'
+import { passage } from './ocean/passage'
+import { wakeField } from './ocean/wake'
+import { lens } from './ocean/lens'
+import { lookout } from './ocean/look'
+import { world as reefWorld } from './ocean/world'
+import { genesis, LANDFALL, LENGTH } from './ocean/genesis'
+import { planet } from './ocean/planet'
+import { veilAt, WATERS } from './ocean/orbit'
+import { compile, patience, rehearse } from './ocean/gentle'
+import { clock, type Part, type Weather } from './sky/clock'
+import { sunAt } from './sky/arc'
+
+const { smoothstep, damp } = THREE.MathUtils
+// The moment on the sea's clock when the turtle crosses the reef in full view.
+const REEF = 51.6
+export type PaperCue = 'crease' | 'contact' | 'release' | 'gone'
+
+// Joins the surface, the passage through the waterline and the reef below.
+export function ocean(
+  canvas: HTMLCanvasElement,
+  paused: boolean,
+  onDepth: (depth: number) => void,
+  onTouch: (x: number) => void,
+  onPaper: (kind: PaperCue, strength: number) => void,
+  // Present when the opening should play. Receives its clock, then -1 at the end.
+  onBirth?: (seconds: number, held: number) => void,
+) {
+  const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true })
+  if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) {
+    renderer.dispose()
+    throw Error('Floating point rendering unavailable')
+  }
+  const fail = () => canvas.dispatchEvent(new Event('oceanerror'))
+  renderer.debug.onShaderError = (gl, _program, vertex, fragment) => {
+    console.error(gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment))
+    queueMicrotask(fail)
+  }
+  renderer.autoClear = false
+  const modest = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560
+  const time = { value: 12 }, depth = { value: 0 }
+  const resolution = new THREE.Vector2()
+  let ready = false
+  const pause = patience(() => ready), above = surface(renderer, time, modest, pause)
+  const { camera, light } = above.world
+  const { night } = light
+  // One clock moves the sun, the moon, the stars and the weather.
+  const hours = clock(1 + Math.floor(Math.random() * 1e9)), sky = hours.sky
+  const controls = lookout(canvas, () => paused)
+  const ride = passage(), wake = wakeField()
+  const deep = water(time, depth, above.weather.uniforms, above.weather.light, above.field, modest)
+  const optics = lens(wake, depth, night, deep.line)
+  const ripple = Array.from({ length: 5 }, () => new THREE.Vector3(0, 0, -100))
+  const marine = reefWorld(time, ripple, night, deep)
+  // The reef as it is seen through the surface, from the air.
+  const peek = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true })
+  above.water.uniforms.deepView.value = peek.texture
+  const sail = sailboat(above.world)
+  const story = paperVessel(above.world)
+  story.onEvent = onPaper
+  above.things.add(sail.object, story.object)
+  let next = 0, target = 0, disposed = false, preparation = 0, dark = false, haste = 1
+  // Seconds since the picture appeared. Cloud shadow lifts during the first few.
+  let since = paused ? 60 : 0
+  let birth = onBirth && !paused ? 0 : -1
+  if (birth === 0) since = 20.1
+  // The opening is the loading screen: it starts by itself, and the long age of
+  // the ocean lasts until the sea below is ready.
+  let landed = birth < 0, hurry = false, idle = 0, held = 0, cloud = 0, dived = false
+  const earth = birth === 0 ? planet(modest) : undefined
+  const gaze = new THREE.Vector2(), aim = new THREE.Vector2()
+  let zoom = 0
+  // The first sky, painted a tile at a time.
+  // While the planet turns on screen the work is spread thin; behind the loader it is not.
+  const heaven = above.weather.prepare(pause, earth ? 6 : 32).then(() => above.weather.whole(sky, pause, earth ? 4 : 24))
+  const stars = above.weather.stars
+  function open() {
+    ready = true
+    render(0)
+    canvas.dataset.ready = 'true'
+    canvas.dispatchEvent(new Event('oceanready'))
+  }
+  // The young planet is drawn from nothing but numbers, so it appears at once.
+  if (earth) requestAnimationFrame(() => { if (!disposed && !ready) open() })
+  earth?.load(renderer, pause).then(() => earth.refine(renderer, pause), () => { hurry = true })
+  Promise.all([above.ready, heaven]).then(async () => {
+    if (disposed) return
+    if (earth) {
+      above.form(0)
+      // The opening needs the solid range and the reef, but never at the cost
+      // of a long wait: without them the sea simply appears, already calm.
+      await Promise.race([Promise.all([above.solid(), marine.planted]).catch(() => {}), new Promise((done) => setTimeout(done, 12000))])
+      if (disposed) return
+      if (!marine.ready()) hurry = true
+      else await warm()
+      if (disposed) return
+      landed = true
+      if (hurry) finishBirth()
+    }
+    if (!ready) open()
+    if (!earth) preparation = window.setTimeout(() => { if (!disposed && depth.value < 0.1) void warm() }, 2600)
+  }, () => { if (!disposed) fail() })
+  stars.then(() => {
+    if (disposed) return
+    canvas.dataset.stars = 'true'
+    canvas.dispatchEvent(new Event('nightready'))
+  }, () => {})
+  // Builds every shader of the sea and the reef while the planet is on screen,
+  // and draws each thing once out of sight, so that nothing stutters on the way down.
+  async function warm() {
+    const rising = birth >= 0
+    await Promise.all([rising ? compile(renderer, above.scene, camera) : undefined, deep.prepare(renderer), marine.prepare(renderer, pause)]).catch(() => {})
+    if (rising && !disposed) await rehearse(renderer, above.scene, camera, pause)
+    // A visitor who is already on the way down has warmed everything.
+    if (disposed || (!rising && depth.value > 0.02)) return
+    const now = depth.value
+    depth.value = 0.4
+    marine.frame(0.4, resolution.x / resolution.y, 0.016, 0, resolution.y)
+    marine.cast(renderer)
+    await new Promise(requestAnimationFrame)
+    if (disposed) return
+    if (rising) above.form(0.5, 0.5, 0)
+    optics.begin(renderer, resolution, 0, true)
+    picture(renderer.getRenderTarget() as THREE.WebGLRenderTarget, 0.016)
+    depth.value = now
+    marine.frame(0, resolution.x / resolution.y, 0.016, 0, resolution.y)
+    above.water.uniforms.glass.value = 0
+    renderer.setRenderTarget(null)
+    if (rising) above.form(0)
+  }
+  function finishBirth() {
+    if (birth < 0) return
+    // Too early to land: wait inside the cloud and leave as soon as possible.
+    if (!landed) {
+      hurry = true
+      birth = Math.max(birth, LANDFALL - 0.35)
+      return
+    }
+    // Skipping before the weather has cleared still earns the sunlight's arrival.
+    if (birth < LENGTH) since = birth < 17.8 ? 0 : 20.1
+    birth = -1
+    hours.rise(1)
+    above.form(1)
+    above.field.storm.value = 1
+    above.weather.uniforms.tempest.value = 0
+    above.weather.uniforms.home.value.set(0, 0)
+    earth?.dispose()
+    depth.value = target
+    onDepth(depth.value)
+    onBirth?.(-1, held)
+  }
+  function aimCamera() {
+    const aspect = resolution.x / resolution.y, tall = 1 - smoothstep(aspect, 0.6, 1.35)
+    const way = descent(depth.value), fly = controls.flight.value
+    const settle = (1 - smoothstep(since, 0.4, 9)) ** 2
+    camera.fov = THREE.MathUtils.lerp(46 + 13 * tall, 56, way.wide) + zoom
+    const x = controls.offset.x + 0.5 * gaze.x + 0.16 * Math.sin(0.21 * time.value)
+    const z = -controls.offset.y - depth.value * 7.7
+    const swellHeight = above.field.height(x, z)
+    const standing = way.y + 1.1 * settle
+    const flying = 2.1 * Math.exp(controls.altitude * 1.45)
+    camera.position.set(x, standing * (1 - fly) + flying * fly + swellHeight * (0.82 - 0.4 * Math.min(1, fly * controls.altitude)) * (1 - smoothstep(depth.value, 0.45, 0.56)), z)
+    const perScreen = 2 * Math.tan((camera.fov * Math.PI) / 360)
+    const home = 0.045 + 0.012 * tall + 0.05 * settle
+    camera.rotation.set(
+      home * (1 - fly) - Math.atan((controls.pitch + 0.028 * gaze.y + controls.altitude * 0.1 * fly) * perScreen) + way.pitch + 0.005 * Math.sin(time.value * 0.61),
+      controls.yaw.value + (0.16 + 0.12 * tall) * (1 - fly) - 0.05 * gaze.x + 0.006 * Math.sin(0.18 * time.value),
+      controls.bank.value + 0.006 * Math.sin(time.value * 0.47),
+      'YXZ',
+    )
+  }
+  function render(dt: number) {
+    if (!ready) return
+    since += birth < 0 ? dt : 0
+    controls.update(dt)
+    if (dt > 0) {
+      const { x, y, z } = sky.sun
+      if (birth >= 0) hours.rise(genesis(birth).sun)
+      hours.update(dt)
+      // When the hours fly, the sky is repainted faster to keep up with them.
+      // Under the storm the clouds are hardly seen, so they need not keep up.
+      const hidden = birth >= 0 ? above.weather.uniforms.tempest.value : 0
+      haste = damp(haste, 1 + (1 - hidden) * Math.min(birth >= 0 ? 3.4 : 2.2, (Math.hypot(sky.sun.x - x, sky.sun.y - y, sky.sun.z - z) / dt) * 9), 3, dt)
+    }
+    const now = birth >= 0 ? genesis(birth) : undefined, aspect = resolution.x / resolution.y
+    zoom = now?.zoom ?? 0
+    if (earth && now) {
+      idle += dt
+      cloud += dt
+      if (birth < LANDFALL || !landed) {
+        deep.line.split.value = 0
+        optics.begin(renderer, resolution, dt)
+        above.paint(renderer.getRenderTarget() as THREE.WebGLRenderTarget, () => {
+          earth.draw(renderer, birth, idle, held, aspect, 46, resolution.x, resolution.y)
+          earth.veil(renderer, cloud, veilAt(birth), aspect, 46, -0.5, resolution.x, resolution.y)
+        })
+        optics.end(renderer)
+        return
+      }
+      const weather = above.weather.uniforms
+      weather.tempest.value = now.tempest
+      // Cloud closes over the sea while the land is rising, then breaks.
+      const { weather: w } = sky, k = now.tempest
+      w.cumulus += (0.95 - w.cumulus) * k
+      w.grey += (0.62 - w.grey) * k
+      w.mist += (0.5 - w.mist) * k
+      weather.home.value.set(now.x, now.z)
+      above.form(now.form, now.green, now.settle)
+      above.field.storm.value = now.storm
+    }
+    light.shade.value = above.weather.uniforms.shadeHere.value
+    gaze.lerp(aim, 1 - Math.exp(-dt * 1.6))
+    const dry = depth.value < 0.575
+    if (dry) {
+      aimCamera()
+      if (now) {
+        camera.position.x += now.x
+        camera.position.y += now.y
+        camera.position.z += now.z
+        camera.rotation.y += now.turn
+        camera.rotation.x += now.pitch + now.tremble * Math.sin(time.value * 31) * Math.sin(time.value * 7.3)
+        camera.rotation.z += now.tremble * 0.7 * Math.sin(time.value * 27 + 1)
+      }
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      sail.update(dt, birth >= 0 ? smoothstep(birth, 20, 22) : 1 - smoothstep(story.presence.value, 0.2, 0.9))
+    }
+    story.update(dt, paused)
+    wake.update(dt)
+    optics.begin(renderer, resolution, dt, !!now)
+    const frame = renderer.getRenderTarget() as THREE.WebGLRenderTarget
+    picture(frame, dt, earth && now && birth < 11.8 ? () => earth.veil(renderer, cloud, veilAt(birth), aspect, camera.fov, camera.rotation.x, resolution.x, resolution.y) : undefined)
+    optics.end(renderer)
+  }
+  // One frame of sea, sky and reef. The window in front of the eye decides what
+  // is seen: air above the waterline, water below it, and often both at once.
+  function picture(frame: THREE.WebGLRenderTarget, dt: number, over?: () => void) {
+    const d = depth.value, { x: w, y: h } = resolution, aspect = w / h, wet = d > 0.02
+    // The reef travels with the visitor, wherever on the open sea they are.
+    const { home } = above.weather.uniforms, x = controls.offset.x + home.value.x, z = home.value.y - controls.offset.y
+    above.prepare(sky, dt, haste)
+    deep.uniforms.shift.value.set(x, z - REEF_Z)
+    marine.frame(d, aspect, dt, controls.yaw.value, h, {
+      x: camera.position.x - x, y: camera.position.y + SEA, z: camera.position.z - z + REEF_Z,
+      pitch: camera.rotation.x, yaw: camera.rotation.y, roll: camera.rotation.z, fov: camera.fov, hold: 1 - smoothstep(d, 0.47, 0.57),
+    })
+    deep.update(renderer, wet)
+    if (wet) marine.cast(renderer)
+    // Where daylight ends, the visitor has a light of their own. It looks where they look.
+    const { lamp, aimed } = deep.uniforms, tall = Math.tan((marine.camera.fov * Math.PI) / 360)
+    const dusk = Math.max(smoothstep(d, 0.75, 0.93), night.value * smoothstep(d, 0.5, 0.58))
+    lamp.value.set(15, 12, 9).multiplyScalar(dusk * (1 + 0.03 * Math.sin(time.value * 1.7)))
+    aimed.value.set(2 * gaze.x * tall * aspect, 2 * gaze.y * tall - 0.05, -1).applyQuaternion(marine.camera.quaternion).normalize()
+    const half = Math.tan((camera.fov * Math.PI) / 360) * Math.cos(camera.rotation.x), lean = Math.sin(camera.rotation.x)
+    const high = camera.position.y - above.field.height(camera.position.x, camera.position.z), reach = 0.34 + 0.2 * above.field.storm.value * Number(d > 0)
+    const touching = high + 0.9 * (lean - half) < reach, under = d >= 0.575 || high + 0.9 * (lean + half) < -reach
+    deep.line.split.value = touching && !under ? 1 : 0
+    const below = () => {
+      deep.view(marine.camera, h, !under)
+      renderer.clearDepth()
+      deep.background(renderer)
+      marine.render(renderer)
+      deep.beams(renderer, w, h)
+    }
+    if (under) {
+      above.paint(frame, below, night.value)
+      return
+    }
+    const glass = above.water.uniforms.glass
+    glass.value = wet ? descent(d).glass * (1 - controls.flight.value) : 0
+    if (glass.value > 0) {
+      const scale = modest ? 0.4 : 0.5, pw = Math.ceil(w * scale), ph = Math.ceil(h * scale)
+      if (peek.width !== pw || peek.height !== ph) peek.setSize(pw, ph)
+      renderer.setRenderTarget(peek)
+      renderer.clear()
+      deep.view(marine.camera, ph, false)
+      deep.background(renderer)
+      marine.render(renderer)
+    }
+    // Reflections near the paper boat use the height of its own patch of sea.
+    const hull = story.object.children[0].position
+    above.mirrorLevel.value = story.object.visible && hull.y < 1.3 ? above.world.waterHeight(hull.x, hull.z) : 0
+    above.draw(frame, () => { if (touching) below(); over?.() }, sky.weather.rain * (1 - smoothstep(d, 0.28, 0.4)))
+  }
+  // A still picture of another hour.
+  function still() { void heaven.then(() => above.weather.whole(sky)).then(() => { if (!disposed) render(0) }) }
+  let trail = { x: 1e9, z: 0 }
+  function touchWater(u: number, v: number, tap: boolean) {
+    const hit = above.pick(u, v)
+    if (!hit || hit.distance > (tap ? 90 : 26)) return false
+    if (!tap && Math.hypot(hit.x - trail.x, hit.z - trail.z) < 0.16 + hit.distance * 0.035) return false
+    trail = hit
+    above.world.ring(hit.x, hit.z, tap ? 1 : 0.3)
+    return true
+  }
+  function look(e: PointerEvent) {
+    if (canvas.dataset.looking === 'true' || paused || birth >= 0) return
+    const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight
+    aim.set(u - 0.5, v - 0.5)
+    if (e.pointerType !== 'mouse') return
+    if (depth.value > 0.46) {
+      wake.disturb(u, v, false)
+      // In the dark a moving hand leaves a trail of living light.
+      const last = ripple[(next + ripple.length - 1) % ripple.length]
+      if (Math.max(night.value, smoothstep(depth.value, 0.8, 0.95)) > 0.5 && Math.hypot(u - last.x, v - last.y) > 0.05 && time.value - last.z > 0.14) ripple[next++ % ripple.length].set(u, v, time.value)
+    } else touchWater(u, v, false)
+    marine.look(u - 0.5, v - 0.5)
+  }
+  function touch(e: MouseEvent) {
+    if (paused || birth >= 0) return
+    const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight
+    if (depth.value > 0.46) {
+      wake.disturb(u, v, true)
+      ripple[next++ % ripple.length].set(u, v, time.value)
+    } else if (!touchWater(u, v, true)) return
+    onTouch(u)
+  }
+  // Adjust resolution from two-second windows so single slow frames don't show.
+  const best = modest ? 0.85 : 1
+  let trial: { fps: number; quality: number } | null = null, ceiling = 0
+  let quality = best, sampled = 0, frames = 0, steady = 0, frame = 0, last = 0
+  function measure(elapsed: number) {
+    // The opening keeps the quality it started with.
+    if (!ready || birth >= 0 || since < 3) return
+    frames++
+    sampled += Math.min(elapsed, 0.1)
+    if (sampled < 2) return
+    const fps = frames / sampled
+    sampled = frames = 0
+    // Some screens and power-saving modes cap the rate. If a smaller picture
+    // was no faster, the picture was never the problem, so give it back.
+    if (trial && fps < trial.fps * 1.08) {
+      ceiling = fps
+      quality = trial.quality
+      trial = null
+      size()
+      return
+    }
+    trial = null
+    if (Math.abs(fps - ceiling) > 5) ceiling = 0
+    steady = fps > 50 || ceiling ? steady + 1 : 0
+    if (fps < 42 && !ceiling && quality > 0.5) {
+      trial = { fps, quality }
+      quality = Math.max(0.5, quality - 0.15)
+      steady = 0
+      size()
+    } else if (steady >= 4 && quality < best) {
+      quality = Math.min(best, quality + 0.05)
+      steady = 0
+      size()
+    }
+  }
+  function draw(now: number) {
+    const elapsed = (now - last) / 1000
+    // Very fast displays rest every other frame. Others follow the screen.
+    if (elapsed >= 1 / 100) {
+      const dt = Math.min(0.1, elapsed)
+      measure(elapsed)
+      time.value += dt
+      const previous = depth.value
+      if (birth >= 0 && ready) {
+        birth += Math.min(dt, 0.05)
+        // Fire until the real shape of the Earth is here, then ocean until the sea is.
+        if (!earth!.real && !hurry) birth = Math.min(birth, 3.9)
+        if (!landed && birth > WATERS) { birth = hurry ? Math.min(birth, LANDFALL - 0.02) : WATERS; held += dt }
+        if (birth >= LENGTH) finishBirth()
+        else {
+          depth.value = genesis(birth).depth
+          if (!dived && depth.value > 0.47) { dived = true; time.value = REEF; marine.awake() }
+          onBirth?.(birth, held)
+        }
+      } else depth.value = ride.advance(previous, target, dt)
+      if (previous !== depth.value && birth < 0) onDepth(depth.value)
+      render(dt)
+      last = now
+    }
+    frame = requestAnimationFrame(draw)
+  }
+  function seek(value: number) {
+    target = value
+    if (birth >= 0) return
+    if (paused) { depth.value = value; onDepth(value); render(0) }
+  }
+  function size() {
+    const scale = quality * Math.min(devicePixelRatio, modest ? 1.75 : 2, Math.sqrt((modest ? 1300000 : 3400000) / (innerWidth * innerHeight)))
+    renderer.setSize(innerWidth * scale, innerHeight * scale, false)
+    renderer.getDrawingBufferSize(resolution)
+    above.size(resolution.x, resolution.y)
+    wake.resize(resolution.x / resolution.y)
+  }
+  function resize() { size(); render(0) }
+  function sync() {
+    cancelAnimationFrame(frame)
+    last = performance.now()
+    if (!paused && !document.hidden) frame = requestAnimationFrame(draw)
+  }
+  resize()
+  sync()
+  canvas.addEventListener('pointermove', look)
+  canvas.addEventListener('click', touch)
+  window.addEventListener('resize', resize)
+  document.addEventListener('visibilitychange', sync)
+  return {
+    seek,
+    // One exact moment, held still. Used by the studio page.
+    async pose(at: { depth: number; time: number; part?: Part; weather?: Weather['name']; turn?: number; drift?: number[]; yaw: number; birth?: number }) {
+      if (at.birth !== undefined && earth) {
+        cancelAnimationFrame(frame)
+        await Promise.all([earth.load(renderer, pause).then(() => earth.refine(renderer, pause)), above.ready, heaven, above.solid()])
+        await marine.prepare(renderer, pause)
+        ready = landed = true
+        birth = at.birth
+        time.value = at.time
+        idle = cloud = at.birth
+        depth.value = genesis(birth).depth
+        for (let i = 0; i < 70 && birth < 8; i++) earth.draw(renderer, birth, idle, 0, 1.6, 46, 16, 9)
+        for (let i = 0; i < 3; i++) { cancelAnimationFrame(frame); render(0.0001) }
+        await above.weather.whole(sky)
+        render(0)
+        return
+      }
+      await Promise.all([above.ready, heaven, stars])
+      await marine.prepare(renderer, pause)
+      since = 60
+      hours.seek(at.part ?? 'morning', at.weather ?? 'fair')
+      if (at.turn !== undefined) { sky.turn = at.turn; sky.sun.fromArray(sunAt(at.turn, [0, 0, 0])) }
+      target = depth.value = at.depth
+      time.value = at.time
+      controls.yaw.value = at.yaw
+      if (at.drift) above.weather.clouds.drift.fromArray(at.drift)
+      await above.weather.whole(sky)
+      for (let i = 0; i < 3; i++) render(0)
+    },
+    skip: finishBirth,
+    stage(...args: Parameters<typeof story.stage>) { story.stage(...args); if (paused) render(0) },
+    steer(value: number) { story.steer(value); if (paused) render(0) },
+    trace(u: number, v: number, tap: boolean) { if (!paused) touchWater(u, v, tap) },
+    center: controls.center,
+    glide: controls.glide,
+    lift: controls.lift,
+    sky, weather: above.weather, renderer,
+    rain(value: boolean) { hours.rain(value || null); if (paused) still() },
+    light(night: boolean) { if (dark !== night) { dark = night; hours.choose(night, paused) } if (paused) still() },
+    pause(value: boolean) {
+      if (paused === value) return
+      paused = value
+      if (paused) {
+        finishBirth()
+        ride.reset()
+        target = depth.value
+        if (since < 20) { since = 60; render(0) }
+        window.scrollTo({ top: scrollAtDepth(depth.value) * (document.documentElement.scrollHeight - innerHeight), behavior: 'instant' })
+      }
+      sync()
+    },
+    dispose() {
+      disposed = true
+      cancelAnimationFrame(frame)
+      clearTimeout(preparation)
+      canvas.removeEventListener('click', touch)
+      canvas.removeEventListener('pointermove', look)
+      window.removeEventListener('resize', resize)
+      document.removeEventListener('visibilitychange', sync)
+      earth?.dispose()
+      for (const part of [controls, above, sail, story, optics, wake, marine, deep, peek, renderer]) part.dispose()
+    },
+  }
+}
