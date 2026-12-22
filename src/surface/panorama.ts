@@ -90,8 +90,11 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
       void main(){
         vec2 st=place(world);vec3 ray=normalize(world-vec3(0.,${EYE},0.));float away;
         vec4 c=lit(st,ray,0.,away);
-        // The picture ends in open sea on either side.
-        c.a*=smoothstep(0.,.012,st.x)*smoothstep(1.,.988,st.x);
+        // The picture ends in open sea on either side. The land runs down into the
+        // water as a low, uneven headland instead of stopping at a straight edge.
+        float side=min(st.x,1.-st.x),shore=${(-EYE / 5300 - LOW) / (HIGH - LOW)},
+          ridge=shore+(1.-shore)*pow(smoothstep(.004,.14,side),1.5)*(.72+.38*vnoise(vec2(st.x*60.,7.))+.18*vnoise(vec2(st.x*190.,3.)));
+        c.a*=smoothstep(0.,.006,side)*(1.-smoothstep(ridge-.006,ridge,st.y));
         if(c.a<.01)discard;
         vec3 view=normalize(world-cameraPosition);
         c.rgb=throughAir(c.rgb,view,away);
