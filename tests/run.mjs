@@ -21,16 +21,18 @@ async function run(name, url) {
   }
 }
 // Run the offline checks even when a browser or a preview port is unavailable.
-for (const name of ['sound', 'clock', 'daylight', 'motion', 'paper', 'stars']) {
+for (const name of ['sound', 'clock', 'daylight', 'motion', 'paper', 'stars', 'budget']) {
+  if (name === 'budget') {
+    await build({
+      logLevel: 'error',
+      build: { rollupOptions: { input: ['index.html', 'practices.html', 'src/studio.html'] } },
+    })
+  }
   const file = name + '.mjs'
   const index = queue.indexOf(file)
   if (index < 0) throw Error('Missing suite ' + file)
   await run(queue.splice(index, 1)[0])
 }
-await build({
-  logLevel: 'error',
-  build: { rollupOptions: { input: ['index.html', 'practices.html', 'src/studio.html'] } },
-})
 let host
 try {
   host = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } })

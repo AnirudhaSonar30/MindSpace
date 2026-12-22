@@ -271,7 +271,7 @@ export function stars(renderer: THREE.WebGLRenderer, cover: { glsl: string; unif
     // Keep the catalogue helpers usable in Node without the browser loaders.
     const { picture, feed, patience } = await import('../ocean/gentle.ts')
     if (disposed) return
-    const map = await picture(base + (small ? 'milkyway-small.webp' : 'milkyway.webp'), { anisotropy: 1 })
+    const map = await picture(base + (matchMedia('(pointer:coarse)').matches ? 'milkyway-small-phone.webp' : small ? 'milkyway-small.webp' : 'milkyway.webp'), { anisotropy: 1 })
     try {
       if (!disposed) await feed(renderer, map, pause ?? patience(() => true))
       if (!disposed) uniforms.galaxy.value = map

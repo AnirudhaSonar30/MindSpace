@@ -40,7 +40,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const bed = reef(time, night, wake, deep)
   const pieces = kit(time, night, deep)
   pieces.group.visible = false
-  const grass = seagrass(time, night, deep, matchMedia('(pointer:coarse)').matches)
+  const grass = seagrass(time, night, deep, bed.samples)
   const at = new THREE.Vector3(), sight = new THREE.Vector3()
   // Past the coral channel, shadows are drawn for the stretch ahead of the eye,
   // from stand-ins that share the shapes of the open floor and the reef pieces.
@@ -143,7 +143,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
     ready: bed.ready,
     // The opening actually visits the garden at .554 and cues the turtle.
     async garden(renderer: THREE.WebGLRenderer, pause: Pause) {
-      await Promise.all([bed.planted, visitor.prepare(renderer, camera)])
+      await Promise.all([bed.planted, grass.planted, visitor.prepare(renderer, camera)])
       if (disposed) return
       await Promise.all([compile(renderer, scene, camera), bed.precompile(renderer)])
       if (!disposed) await rehearse(renderer, scene, camera, pause, () => disposed)

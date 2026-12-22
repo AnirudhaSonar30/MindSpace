@@ -47,7 +47,7 @@ export function planet(modest: boolean) {
   scene.add(quad)
   async function fetchMap(i: number, size: string, renderer: THREE.WebGLRenderer, pause: Pause) {
     const grey = { format: THREE.RedFormat as THREE.AnyPixelFormat }
-    const map = await picture(base + names[i] + size + '.webp', i === 1 ? { ...grey, generateMipmaps: false, minFilter: THREE.LinearFilter } : i === 2 ? grey : {})
+    const map = await picture(base + names[i] + size + (modest ? '-phone.webp' : '.webp'), i === 1 ? { ...grey, generateMipmaps: false, minFilter: THREE.LinearFilter } : i === 2 ? grey : {})
     if (!disposed) await feed(renderer, map, pause)
     if (disposed) return map.dispose()
     const slot = body.uniforms[slots[i]], previous = slot.value as THREE.Texture | null

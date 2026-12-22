@@ -1,3 +1,4 @@
+import { sampleAsync } from './sampleAsync'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { deepLight } from '../deep/light'
@@ -76,11 +77,6 @@ export function reef(time: { value: number }, night: { value: number }, wake: TH
   }
   const across = coarse ? 110 : 200
   const bottom = new THREE.PlaneGeometry(29, 14.5, across, Math.round(across * 0.58))
-  bottom.rotateX(-Math.PI / 2)
-  bottom.translate(0, 0, -4.75)
-  const v = bottom.getAttribute('position')
-  for (let i = 0; i < v.count; i++) v.setY(i, elevation(v.getX(i), v.getZ(i)))
-  bottom.computeVertexNormals()
   const rockColour = { value: image('rock-colour.webp') }, rockNormal = { value: image('rock-normal.webp') }
   const sandNormal = { value: image('sand-normal.webp') }, sandColour = { value: image('sand-colour.webp') }
   show(new THREE.Mesh(bottom, new THREE.ShaderMaterial({
@@ -117,15 +113,14 @@ export function reef(time: { value: number }, night: { value: number }, wake: TH
     rows.push(Math.min(-12, z + step / (1 + 3 * smoothstep(-z, 53, 55.5) * (1 - smoothstep(-z, 67.5, 70)))))
   }
   const open = new THREE.PlaneGeometry(82, 88, columns, rows.length - 1)
-  open.rotateX(-Math.PI / 2)
-  open.translate(5, 0, -56)
-  const o = open.getAttribute('position')
-  for (let i = 0; i < o.count; i++) {
-    const z = rows[Math.floor(i / (columns + 1))]
-    o.setZ(i, z)
-    o.setY(i, elevation(o.getX(i), z))
-  }
-  open.computeVertexNormals()
+  const samples = sampleAsync(coarse)
+  const terrain = samples.then(data => {
+    if (disposed) return
+    bottom.getAttribute('position').array.set(data.bottom)
+    bottom.getAttribute('normal').array.set(data.bottomNormals)
+    open.getAttribute('position').array.set(data.open)
+    open.getAttribute('normal').array.set(data.openNormals)
+  })
   const floor = show(new THREE.Mesh(open, new THREE.ShaderMaterial({
     uniforms: { ...shared, rockColour, rockNormal, sandNormal, sandColour },
     vertexShader: 'varying vec3 site,facing;void main(){site=position;facing=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
@@ -202,10 +197,10 @@ export function reef(time: { value: number }, night: { value: number }, wake: TH
   const grown = { value: 0 }
   let pace = 2.2
   async function plant() {
-    const { scene } = await new GLTFLoader().setMeshoptDecoder(decoder).loadAsync(base + 'corals.glb')
+    const { scene } = await new GLTFLoader().setMeshoptDecoder(decoder).loadAsync(base + (coarse ? 'corals-phone.glb' : 'corals.glb'))
     if (disposed) return
     kinds.forEach((k, i) => {
-      const near = scene.getObjectByName(k.name) as THREE.Mesh, far = scene.getObjectByName(k.name + '-far') as THREE.Mesh
+      const near = scene.getObjectByName(k.name) as THREE.Mesh, far = coarse ? near : scene.getObjectByName(k.name + '-far') as THREE.Mesh
       const source = near.material as THREE.MeshStandardMaterial, count = growths.filter((g) => g.kind === i).length
       for (const t of [source.map!, source.normalMap!]) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; trash.push(t) }
       const make = (mesh: THREE.Mesh) => {
@@ -281,7 +276,7 @@ export function reef(time: { value: number }, night: { value: number }, wake: TH
     })
     sorted.set(99, 0, 0)
   }
-  const planted = Promise.all([...pictures, plant().catch((e) => console.warn('The coral scans could not be loaded', e))])
+  const planted = Promise.all([terrain, ...pictures, plant().catch((e) => console.warn('The coral scans could not be loaded', e))])
 
   // Nearby corals use the detailed scan, the rest a lighter one.
   function arrange(eye: THREE.Vector3, everything = false) {
@@ -302,7 +297,7 @@ export function reef(time: { value: number }, night: { value: number }, wake: TH
     })
   }
   return {
-    group, planted, floor,
+    group, samples, planted, floor,
     precompile: (renderer: THREE.WebGLRenderer) => shade.precompile(renderer, group),
     ready: () => colonies.length > 0,
     update(value: number, eye: THREE.Vector3, dt: number, aspect: number) {

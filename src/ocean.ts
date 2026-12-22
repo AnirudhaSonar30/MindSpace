@@ -83,6 +83,7 @@ export function ocean(
   const stars = above.weather.stars
   const loading = Promise.all([
     above.ready.then(() => earth && !disposed ? above.solid().catch(() => { hurry = true }) : undefined),
+    marine.garden(renderer, pause),
     heaven, stars.catch(() => {}), deep.prepare(renderer), optics.precompile(renderer),
     earth?.precompile(renderer),
     earth?.load(renderer, pause).then(() => earth.refine(renderer, pause)).catch(() => { hurry = true }),
@@ -99,14 +100,17 @@ export function ocean(
     sync()
     if (!earth) {
       if (paused) seek(target)
-      queueDive()
+      if (target > 0) queueDive()
     }
   }).catch(() => { if (!disposed) fail() })
 
   // Hold at the garden while the next stretch loads. A dive request
   // takes priority over waiting for idle slots, but still yields frames.
   const available = () => diveReady ? target : Math.min(target, 0.555)
+  let queued = false
   function queueDive() {
+    if (queued) return
+    queued = true
     const idleSlot = async () => {
       if (disposed) return
       if (target > 0) return pause()
@@ -131,7 +135,7 @@ export function ocean(
   }, () => {})
   async function warm() {
     const rising = birth >= 0
-    await Promise.all([above.precompile(), marine.garden(renderer, pause)])
+    await above.precompile()
     if (disposed) return
     await rehearse(renderer, above.scene, camera, pause, () => disposed)
     if (disposed) return
@@ -179,7 +183,7 @@ export function ocean(
     above.weather.uniforms.home.value.set(0, 0)
     earth?.dispose()
     depth.value = available()
-    queueDive()
+    if (target > 0) queueDive()
     onDepth(depth.value)
     onBirth?.(-1, held)
   }
@@ -414,6 +418,7 @@ export function ocean(
     if (!diveReady && value > 0.555) canvas.setAttribute('aria-busy', 'true')
     else canvas.removeAttribute('aria-busy')
     if (birth >= 0) return
+    if (ready && !diveReady && value > 0) queueDive()
     if (paused && ready) { depth.value = available(); onDepth(depth.value); render(0) }
   }
   function size() {

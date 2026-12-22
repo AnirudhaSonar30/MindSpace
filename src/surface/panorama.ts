@@ -67,7 +67,7 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
   const grey = { format: THREE.RedFormat as THREE.AnyPixelFormat }
   const maps = await Promise.all([
     picture(base + 'colour' + name + '.webp'), picture(base + 'light' + name + '.webp', grey), picture(base + 'normal' + name + '.webp', grey),
-    picture(base + 'sky-open.webp', { ...grey, generateMipmaps: false, minFilter: THREE.LinearFilter }), picture(base + 'far.webp', grey),
+    picture(base + (modest ? 'sky-open-phone.webp' : 'sky-open.webp'), { ...grey, generateMipmaps: false, minFilter: THREE.LinearFilter }), picture(base + 'far.webp', grey),
   ])
   for (const map of maps) await feed(renderer, map, pause)
   const [colour, light_, form_, sky, far] = maps
@@ -186,9 +186,7 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
   async function solid(pause: Pause) {
     const ground: ((x: number, z: number) => number)[] = []
     await Promise.all(places.map(async (site) => {
-      const response = await fetch(base + site.name + '.bin')
-      if (!response.ok) throw Error('terrain ' + site.name)
-      const heights = new Uint16Array(await response.arrayBuffer()), step = modest ? 3 : site.name === 'odle' ? 1 : 2
+      const heights = await heightsAt(base + site.name), step = modest ? 3 : site.name === 'odle' ? 1 : 2
       const cols = Math.floor((COLS - 1) / step) + 1, rows = Math.floor((ROWS - 1) / step) + 1
       const position = new Float32Array(cols * rows * 3), faces = new Uint32Array(cols * rows * 6)
       let used = 0
@@ -259,4 +257,27 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
       solids.forEach((s) => s.geometry.dispose())
     },
   }
+}
+
+
+async function heightsAt(path: string) {
+  if (typeof DecompressionStream !== 'undefined') {
+    try {
+      const response = await fetch(path + '-delta.bin')
+      if (!response.ok || !response.body) throw Error('Missing heights')
+      const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer())
+      const grid = new Uint16Array(COLS * ROWS)
+      if (bytes.length !== grid.byteLength) throw Error('Invalid grid')
+      let height = 0
+      for (let i = 0; i < grid.length; i++) {
+        height = (height + bytes[i] + (bytes[i + grid.length] << 8)) & 65535
+        grid[i] = height
+      }
+      return grid
+    } catch { /* Original grid for older deployments and browsers. */ }
+  }
+  const response = await fetch(path + '.bin')
+  if (!response.ok) throw Error('terrain ' + path)
+  return new Uint16Array(await response.arrayBuffer())
 }
