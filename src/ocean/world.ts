@@ -200,7 +200,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       let angle = yaw + gaze.x * 0.067 - 0.045 * Math.sin(canyon * 6.28) + portrait * tracking
       camera.rotation.set(-gaze.y * 0.07 - lookDown, angle, 0)
       // Past the channel the long way of the dive leads.
-      const onward = THREE.MathUtils.smoothstep(depth, WAY_FROM, WAY_FROM + 0.04)
+      const onward = THREE.MathUtils.smoothstep(depth, WAY_FROM, WAY_FROM + 0.02)
       if (onward > 0) {
         route(depth, at, sight)
         const turn = facing(at, sight)
@@ -218,6 +218,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
           angle += share * Math.atan2(Math.sin(d), Math.cos(d))
           tilt += share * (Math.asin(THREE.MathUtils.clamp(spot.y / Math.max(spot.length(), 1e-3), -1, 1)) - tilt)
         }
+        follow(visitor.mesh, portrait * onward * weight(0.555, 0.067) * 0.64)
         follow(ray.group, portrait * onward * weight(0.765, 0.045) * 0.7)
         follow(pod.group.children[0], portrait * onward * weight(0.925, 0.06) * 0.75)
         camera.rotation.set(tilt, angle, 0)

@@ -260,7 +260,9 @@ export function ocean(
     aimed.value.set(2 * gaze.x * tall * aspect, 2 * gaze.y * tall - 0.05, -1).applyQuaternion(marine.camera.quaternion).normalize()
     const half = Math.tan((camera.fov * Math.PI) / 360) * Math.cos(camera.rotation.x), lean = Math.sin(camera.rotation.x)
     const high = camera.position.y - above.field.height(camera.position.x, camera.position.z), reach = 0.34 + 0.2 * above.field.storm.value * Number(d > 0)
-    const touching = high + 0.9 * (lean - half) < reach, under = d >= 0.575 || high + 0.9 * (lean + half) < -reach
+    // Beside the paper boat the eye stays just above the water: never half under it.
+    const boating = story.object.visible && d <= 0.02
+    const touching = !boating && high + 0.9 * (lean - half) < reach, under = d >= 0.575 || high + 0.9 * (lean + half) < -reach
     deep.line.split.value = touching && !under ? 1 : 0
     const below = () => {
       deep.view(marine.camera, h, !under)

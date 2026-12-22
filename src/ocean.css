@@ -329,7 +329,7 @@ nav:focus-within span {
   position: absolute;
   left: var(--edge);
   top: calc(var(--margin) + 68px);
-  font: 400 clamp(33px, 4vw, 70px)/1.3 var(--serif);
+  font: 400 clamp(30px, 3.3vw, 56px)/1.2 var(--serif);
   text-shadow: 0 2px 15px #0313249c;
   animation: chapter 4.4s both;
   pointer-events: none;
@@ -338,8 +338,13 @@ nav:focus-within span {
 .chapter[data-zone='1'] {
   top: 44vh;
 }
+/* The count is a quiet label above the name, not a second headline. */
 .chapter small {
-  opacity: 0.82;
+  display: block;
+  margin-bottom: 12px;
+  font: 500 11px/1 DM, sans-serif;
+  letter-spacing: 0.26em;
+  opacity: 0.74;
 }
 @keyframes chapter {
   0% {

@@ -76,10 +76,15 @@ export function ground(x: number, z: number) {
 }
 
 // The camera's way. Keys are [depth, x, y, z] and where it looks, [depth, x, y, z].
-// Below .58 the old channel path still leads; from there this way takes over.
-export const WAY_FROM = 0.58
+// It begins just under the surface, where the eye of the surface lets go, and
+// gathers pace gently: slow past the first corals, quicker once the reef opens.
+export const WAY_FROM = 0.47
 const way = [
-  [0.58, 0.0, 0.84, 0.54],
+  [0.47, -0.15, 2.27, 1.39],
+  [0.5, -0.1, 1.85, 1.15],
+  [0.53, 0.0, 1.45, 0.85],
+  [0.555, 0.0, 1.15, 0.45],
+  [0.58, 0.0, 0.84, -0.2],
   [0.62, 0.3, 0.2, -3.0],
   [0.655, 0.6, -1.6, -7.5],
   [0.69, -1.2, -3.4, -12.0],
@@ -97,10 +102,14 @@ const way = [
   [1.0, 26.0, -28.5, -68.5],
 ]
 const sight = [
-  [0.58, 0.0, -1.6, -4.0],
+  [0.47, -1.7, 2.4, -8.5],
+  [0.5, -1.14, 0.8, -8.74],
+  [0.53, -0.51, -0.8, -8.88],
+  [0.555, 0.0, -2.11, -9.01],
+  [0.58, 0.0, -2.54, -7.45],
   [0.62, 0.6, -3.2, -9.0],
   [0.655, 1.6, -4.2, -14.0],
-  [0.69, 3.2, -5.2, -15.5],
+  [0.69, 1.5, -5.2, -16.5],
   [0.72, 1.0, -6.4, -26.0],
   [0.76, 0.3, -6.6, -36.0],
   [0.8, 0.0, -5.6, -52.0],
@@ -168,20 +177,35 @@ export const placings: Placing[] = [
   { name: 'ridge', x: 44, z: -104, y: -80, turn: -0.75, sink: 0, scale: 1.6 },
   // and a second, further out, fainter for the water between.
   { name: 'ridge', x: 10, z: -160, y: -96, turn: 0.35, sink: 0, scale: 2.4 },
-]// Scroll is shared out so that the water gets most of it: the first part of the
-// page goes to the surface, the rest to the dive. Both ways are straight lines.
-const SHARE: [number, number][] = [[0, 0], [0.16, 0.47], [0.23, 0.58], [1, 1]]
-function through(keys: [number, number][], v: number, from: 0 | 1) {
-  const to = 1 - from
-  if (v <= keys[0][from]) return keys[0][to]
-  for (let i = 1; i < keys.length; i++) {
-    const a = keys[i - 1], b = keys[i]
-    if (v <= b[from]) return a[to] + ((v - a[from]) / (b[from] - a[from])) * (b[to] - a[to])
-  }
-  return keys[keys.length - 1][to]
+]
+// Scroll is shared out so that the water gets most of it: the first part of the
+// page goes to the surface and the waterline, the rest to the dive. The pace
+// bends smoothly between them (a monotone cubic), so scrolling never lurches.
+const SHARE: [number, number][] = [[0, 0], [0.1, 0.36], [0.17, 0.47], [0.24, 0.58], [1, 1]]
+const pace = SHARE.map((_, i) => {
+  const rise = (j: number) => (SHARE[j + 1][1] - SHARE[j][1]) / (SHARE[j + 1][0] - SHARE[j][0])
+  if (i === 0) return rise(0)
+  if (i === SHARE.length - 1) return rise(i - 1)
+  const a = rise(i - 1), b = rise(i)
+  return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
+})
+export function depthAtScroll(share: number) {
+  const v = Math.min(1, Math.max(0, share))
+  let i = 0
+  while (i < SHARE.length - 2 && v > SHARE[i + 1][0]) i++
+  const [x0, y0] = SHARE[i], [x1, y1] = SHARE[i + 1], h = x1 - x0, u = (v - x0) / h
+  const m0 = pace[i] * h, m1 = pace[i + 1] * h
+  return y0 + u * (m0 + u * (3 * (y1 - y0) - 2 * m0 - m1 + u * (2 * (y0 - y1) + m0 + m1)))
 }
-export const depthAtScroll = (share: number) => through(SHARE, share, 0)
-export const scrollAtDepth = (depth: number) => through(SHARE, depth, 1)
+export function scrollAtDepth(depth: number) {
+  let lo = 0, hi = 1
+  for (let k = 0; k < 40; k++) {
+    const mid = (lo + hi) / 2
+    if (depthAtScroll(mid) < depth) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
 export const PAGE_SCREENS = 12
 
 // Animals made for the first, short dive, met on this long one: the stretch of

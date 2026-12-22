@@ -244,7 +244,7 @@ export function paperVessel(world: SurfaceWorld) {
       const reveal = ease(t, 0, 1.2)
       const distance = 3.5
       const scale =
-        lerp(width * aspect * 0.5, Math.min(0.38 * aspect, 0.445), reveal) * distance * f
+        lerp(width * aspect * 0.5, Math.min(0.27 * aspect, 0.31), reveal) * distance * f
       const hand = new THREE.Vector3(
         ox * aspect * (1 - reveal),
         lerp(oy, 0.023, reveal),
