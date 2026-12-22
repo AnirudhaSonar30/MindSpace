@@ -1,0 +1,21 @@
+{
+  "_note": "Narration for Infinite Ocean. One source for the spoken clips and their captions. Support lines are provisional until a mental-health professional reviews them. After editing, run: node tools/voice.mjs",
+  "dive": {
+    "bay": "Welcome. There's nothing you need to do here. Just look, for as long as you like.",
+    "waterline": "When you're ready, we'll go down. Slowly. You can stop at any moment.",
+    "terraces": "Light moves across the coral. Let your eyes rest wherever they land.",
+    "shoal": "Thousands of small lives, moving together. Nothing here is in a hurry.",
+    "ravine": "The water grows deeper, and quieter.",
+    "drifters": "Down here, everything is still. Stay as long as you like. The surface is always above you."
+  },
+  "help": {
+    "notice": "If you want, notice one steady thing. The horizon, or something in the room around you. You can look away, move, or stop whenever you like.",
+    "letbe": "If a thought keeps coming back, you can notice that it's here, without answering it right now.",
+    "return": "Is there one small thing you want to carry into the rest of your day?",
+    "room": "When you close this page, take a moment to look around the room you're in.",
+    "need": "Maybe a glass of water, something to eat, or a few minutes of rest. Whatever you need most.",
+    "trust": "When you close this page, you could send one message to someone you trust, if that feels right.",
+    "step": "Choose one step small enough to feel easy. That is enough.",
+    "nothing": "That's okay. You can stay as long as you like, or leave whenever you want."
+  }
+}

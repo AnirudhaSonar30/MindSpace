@@ -15,6 +15,7 @@ import { driftDepth } from './ocean/drift'
 import { stops, nearestStop, railProgress } from './ocean/route'
 import { Chart } from './Chart'
 import { Mark, Compass, Light } from './Mark'
+import { narrator, caption, type Line } from './voice/voice'
 import '@fontsource/instrument-serif/latin-400.css'
 import '@fontsource/instrument-serif/latin-400-italic.css'
 
@@ -52,6 +53,18 @@ export function Sanctuary() {
   const scene = useRef<ReturnType<typeof ocean>>()
   const [paused, pause] = useState(motion.matches)
   const [writing, write] = useState(false)
+  // The optional help path. Nothing chosen here is stored or sent.
+  // Support copy is provisional until a mental-health professional reviews it.
+  const [help, setHelp] = useState<null | 'notice' | 'letbe' | 'return'>(null)
+  const [carry, setCarry] = useState<null | 'room' | 'need' | 'trust' | 'step' | 'nothing'>(null)
+  const helpButton = useRef<HTMLButtonElement>(null)
+  const helpHeading = useRef<HTMLHeadingElement>(null)
+  const boatFromHelp = useRef(false)
+  const [spoken, setSpoken] = useState<string | null>(null)
+  const [voiceLevel, setVoiceLevel] = useState(0.9)
+  const voice = useRef<ReturnType<typeof narrator>>()
+  voice.current ??= narrator(setSpoken)
+  const heard = useRef(new Set<string>())
   const [gliding, glide] = useState(false)
   const [drifting, drift] = useState(false)
   const [frozen, freeze] = useState(false)
@@ -126,6 +139,26 @@ export function Sanctuary() {
       bars.forEach((bar) => bar.style.removeProperty('transform'))
     }
   }, [sound, quiet])
+  // The narrator speaks only once sound is on, each part of the dive once a visit.
+  useEffect(() => {
+    if (voice.current) voice.current.volume = voiceLevel
+  }, [voiceLevel])
+  useEffect(() => {
+    if (!sound) return voice.current?.stop()
+    if (help || writing || forming || still) return
+    const key = (['bay', 'waterline', 'terraces', 'shoal', 'ravine', 'drifters'] as const)[zone]
+    if (!key || heard.current.has(key)) return
+    heard.current.add(key)
+    void voice.current?.say(('dive-' + key) as Line, true)
+  }, [sound, zone, help, writing, forming, still])
+  useEffect(() => {
+    if (!help) return
+    giveFocus(helpHeading)
+    const line = help === 'return' ? (carry ? 'help-' + carry : 'help-return') : 'help-' + help
+    if (sound) void voice.current?.say(line as Line, true)
+    else voice.current?.stop()
+  }, [help, carry, sound])
+  useEffect(() => () => voice.current?.stop(), [])
   useEffect(() => {
     const el = canvas.current!
     const fallback = () => {
@@ -207,6 +240,10 @@ export function Sanctuary() {
     const reduce = () => pause(motion.matches)
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        setHelp((open) => {
+          if (open) giveFocus(helpButton)
+          return null
+        })
         rest(false)
         drift(false)
         glide(false)
@@ -475,6 +512,7 @@ export function Sanctuary() {
           <span className="openingCaption">Loading. The Earth forms: fire, rain, a world of water, then the mountains.</span>
           <span ref={announce} className="openingCaption" role="status" aria-atomic="true" />
           <div className="ways">
+            <a className="needHelp" href="./help.html">Need help now?</a>
             <button
               aria-pressed={sound}
               disabled={loading}
@@ -505,6 +543,7 @@ export function Sanctuary() {
           MindSpace
         </div>
         <div className="actions">
+          <a className="needHelp" href="./help.html">Need help now?</a>
           {!still && (
             <>
               {!diving && (
@@ -637,10 +676,11 @@ export function Sanctuary() {
           ))}
         </nav>
       )}
-      <section className="shore" aria-hidden={diving || drifting || writing || quiet}>
+      <section className="shore" aria-hidden={diving || drifting || writing || quiet || !!help}>
         <h1 ref={title} tabIndex={-1}>
           <span>Infinite</span> <em>Ocean</em>
         </h1>
+        <p className="purpose">A quiet place for a busy mind.</p>
         <p className="origin">These mountains were once a reef, under a warm sea.</p>
         <div className="choices">
           {!still && (
@@ -672,7 +712,26 @@ export function Sanctuary() {
               Enter stillness
             </button>
           )}
+          <button
+            ref={helpButton}
+            className="secondary"
+            onClick={() => {
+              drift(false)
+              glide(false)
+              hide(false)
+              setMix(false)
+              if (!still) {
+                travel(0)
+                scene.current?.center()
+              }
+              setCarry(null)
+              setHelp('notice')
+            }}
+          >
+            Help me through this moment
+          </button>
         </div>
+        <a className="needHelp inline" href="./help.html">Need help now?</a>
       </section>
       {!still && (
         <button
@@ -739,6 +798,17 @@ export function Sanctuary() {
               step=".01"
               value={surf}
               onChange={(e) => setSurf(+e.target.value)}
+            />
+          </label>
+          <label>
+            Voice
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step=".01"
+              value={voiceLevel}
+              onChange={(e) => setVoiceLevel(+e.target.value)}
             />
           </label>
           <div>
@@ -866,9 +936,95 @@ export function Sanctuary() {
           close={() => {
             scene.current?.stage(0)
             write(false)
-            giveFocus(boatButton)
+            if (boatFromHelp.current) {
+              boatFromHelp.current = false
+              setHelp('return')
+            } else giveFocus(boatButton)
           }}
         />
+      )}
+      {help && (
+        <div className="helpPath" role="region" aria-labelledby="help-title">
+          {help === 'notice' && (
+            <>
+              <h2 id="help-title" ref={helpHeading} tabIndex={-1}>Notice</h2>
+              <p>If you want, notice one steady thing — the horizon, or something in the room around you.</p>
+              <p className="small">You can look away, move, or stop whenever you like.</p>
+              <div className="helpChoices">
+                <button className="primary" onClick={() => setHelp('letbe')}>Next</button>
+              </div>
+            </>
+          )}
+          {help === 'letbe' && (
+            <>
+              <h2 id="help-title" ref={helpHeading} tabIndex={-1}>Let it be</h2>
+              <p>If a thought keeps coming back, you can notice it is here without answering it right now.</p>
+              <div className="helpChoices">
+                {!still && (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      voice.current?.stop()
+                      boatFromHelp.current = true
+                      setHelp(null)
+                      write(true)
+                    }}
+                  >
+                    Fold a paper boat <span>(writing is optional)</span>
+                  </button>
+                )}
+                <button onClick={() => setHelp('return')}>{still ? 'Next' : 'Skip'}</button>
+              </div>
+            </>
+          )}
+          {help === 'return' && (
+            <>
+              <h2 id="help-title" ref={helpHeading} tabIndex={-1}>Return</h2>
+              <p>{caption('help-return')}</p>
+              {!carry ? (
+                <div className="helpChoices list">
+                  {([
+                    ['room', 'Notice the room around me'],
+                    ['need', 'Take care of one basic need'],
+                    ['trust', 'Reach out to someone I trust'],
+                    ['step', 'Take one small next step'],
+                    ['nothing', 'Nothing right now'],
+                  ] as const).map(([key, label]) => (
+                    <button key={key} onClick={() => setCarry(key)}>{label}</button>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <p className="carried" role="status">{caption(('help-' + carry) as Line)}</p>
+                  <div className="helpChoices">
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        setHelp(null)
+                        giveFocus(helpButton)
+                      }}
+                    >
+                      Stay
+                    </button>
+                    <a className="needHelp" href="./help.html">Need help now?</a>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          <button
+            className="helpClose"
+            onClick={() => {
+              setHelp(null)
+              giveFocus(helpButton)
+            }}
+          >
+            Back to the ocean
+          </button>
+        </div>
+      )}
+      {spoken && !help && (
+        <p className="spoken" aria-live="polite">{spoken}</p>
       )}
       {atlas && (
         <Chart active={zone} night={night} close={() => openAtlas(false)} select={navigate} />
