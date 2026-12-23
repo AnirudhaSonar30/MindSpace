@@ -103,7 +103,13 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
     defines: modest ? {} : { CLOUD_SHARP: 1 },
     uniforms: { ...uniforms, unproject: { value: new THREE.Matrix4() } }, depthWrite: false, depthTest: true,
     vertexShader: 'uniform mat4 unproject;varying vec3 ray;void main(){vec4 p=unproject*vec4(position.xy,1.,1.);ray=p.xyz/p.w;gl_Position=vec4(position.xy,1.,1.);}',
-    fragmentShader: airGLSL + 'varying vec3 ray;void main(){gl_FragColor=vec4(min(skyColour(normalize(ray),0.),vec3(24.)),1.);}',
+    // Below the horizon, beyond the reach of the waves, lies far sea: at such a
+    // grazing angle it mirrors the sky just above the horizon, veiled by haze.
+    fragmentShader: airGLSL + `varying vec3 ray;void main(){
+      vec3 d=normalize(ray);
+      vec3 c=d.y>=0.?skyColour(d,0.):mix(skyColour(normalize(vec3(d.x,-d.y*.5+.004,d.z)),2.)*.86,haze(d),.45);
+      gl_FragColor=vec4(min(c,vec3(24.)),1.);
+    }`,
   })
   const dome = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
   dome.frustumCulled = false

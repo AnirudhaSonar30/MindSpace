@@ -202,7 +202,7 @@ export function ocean(
     const perScreen = 2 * Math.tan((camera.fov * Math.PI) / 360)
     const home = 0.1 + 0.012 * tall + 0.05 * settle
     camera.rotation.set(
-      home * (1 - fly) - Math.atan((controls.pitch + 0.028 * gaze.y + controls.altitude * 0.1 * fly) * perScreen) + way.pitch + 0.005 * Math.sin(time.value * 0.61),
+      home * (1 - fly) - Math.atan((controls.pitch + 0.028 * gaze.y + Math.min(controls.altitude, 2.35) * 0.1 * fly) * perScreen) + way.pitch + 0.005 * Math.sin(time.value * 0.61),
       controls.yaw.value + (0.16 + 0.12 * tall) * (1 - fly) - 0.05 * gaze.x + 0.006 * Math.sin(0.18 * time.value),
       controls.bank.value + 0.006 * Math.sin(time.value * 0.47),
       'YXZ',
@@ -488,7 +488,7 @@ export function ocean(
       controls.yaw.value = at.yaw
       // Studio: stand somewhere else on the sea, and as high as a glider can climb.
       if (at.place) controls.offset.set(at.place[0], at.place[1])
-      if (at.lift !== undefined) controls.lift(at.lift)
+      if (at.lift !== undefined) controls.hover(at.lift)
       if (at.drift) above.weather.clouds.drift.fromArray(at.drift)
       await above.weather.whole(sky)
       for (let i = 0; i < 3; i++) render(0)

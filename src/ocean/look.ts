@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 
 // The closest the lens draws in, and the glide's resting and fastest pace (m/s).
-const NEAREST = 2.6,
+// The highest a glider climbs, as the eased `rise` (about 250 m above the sea).
+const HIGHEST = 3.3,
+  NEAREST = 2.6,
   CRUISE = 8,
   FASTEST = 30
 // A vertical field of view, drawn in by a zoom factor.
@@ -231,7 +233,13 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
       release()
     },
     lift(delta: number) {
-      rise = clamp(rise + delta, -0.45, 2.35)
+      rise = clamp(rise + delta, -0.45, HIGHEST)
+    },
+    // Studio only: already gliding, at this height, with nothing left to ease.
+    hover(value: number) {
+      flying = true
+      flight.value = 1
+      rise = altitude = value
     },
     get pitch() {
       return pitch
@@ -252,7 +260,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
         cruise = clamp(cruise + dt * onward * 8, 0, FASTEST)
       }
       targetPitch = clamp(targetPitch + (dt * look * 0.48) / zoom, -0.235, 0.59)
-      rise = clamp(rise + dt * (pressed('e') - pressed('q')) * 1.27, -0.45, 2.35)
+      rise = clamp(rise + dt * (pressed('e') - pressed('q')) * 1.27, -0.45, HIGHEST)
       const target = angle + dx * 0.58
       bank.value = damp(bank.value, clamp((target - yaw.value) * 0.16, -0.051, 0.051), 3.5, dt)
       yaw.value = damp(yaw.value, target, active === null ? 3.35 : 7.2, dt)
@@ -261,7 +269,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
       altitude = damp(altitude, rise, 2.4, dt)
       // The lens eases in and out evenly at every strength.
       zoom = Math.exp(damp(Math.log(zoom), Math.log(zoomTo), 5, dt))
-      speed = damp(speed, flying ? cruise + Math.max(0, rise) ** 2 * 5.5 : 0, 1.1, dt)
+      speed = damp(speed, flying ? cruise + Math.min(30, Math.max(0, rise) ** 2 * 5.5) : 0, 1.1, dt)
       offset.x -= Math.sin(yaw.value) * speed * dt
       offset.y += Math.cos(yaw.value) * speed * dt
     },
