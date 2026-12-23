@@ -463,7 +463,7 @@ export function ocean(
       }
     },
     // One exact moment, held still. Used by the studio page.
-    async pose(at: { depth: number; time: number; part?: Part; weather?: Weather['name']; turn?: number; drift?: number[]; yaw: number; birth?: number }) {
+    async pose(at: { depth: number; time: number; part?: Part; weather?: Weather['name']; turn?: number; drift?: number[]; yaw: number; birth?: number; place?: number[]; lift?: number }) {
       await loading
       if (at.birth !== undefined && earth) {
         cancelAnimationFrame(frame)
@@ -486,6 +486,9 @@ export function ocean(
       target = depth.value = at.depth
       time.value = at.time
       controls.yaw.value = at.yaw
+      // Studio: stand somewhere else on the sea, and as high as a glider can climb.
+      if (at.place) controls.offset.set(at.place[0], at.place[1])
+      if (at.lift !== undefined) controls.lift(at.lift)
       if (at.drift) above.weather.clouds.drift.fromArray(at.drift)
       await above.weather.whole(sky)
       for (let i = 0; i < 3; i++) render(0)

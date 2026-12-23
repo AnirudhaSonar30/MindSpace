@@ -7,7 +7,7 @@ import { feed, picture, type Pause } from '../ocean/gentle'
 // shadow, moonlight and sky light separately, so weather and time stay live.
 // The same picture clothes a solid model of the range while it rises.
 const SPREAD = (60 * Math.PI) / 180, LOW = -0.004, HIGH = 0.272, EYE = 2.2
-const COLS = 768, ROWS = 384
+const COLS = 768, ROWS = 384, APPROACH = 2600
 const places = [
   { name: 'odle', width: 9200, depth: 4600, x: -1500, z: -5300, turn: 0.16, scale: 1.12 },
   { name: 'lang', width: 6000, depth: 3000, x: 7300, z: -12800, turn: -0.35, scale: 1.1 },
@@ -72,7 +72,7 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
   ])
   for (const map of maps) await feed(renderer, map, pause)
   const [colour, light_, form_, sky, far] = maps
-  const uniforms = { ...air, rockColour: { value: colour }, rockLight: { value: light_ }, rockForm: { value: form_ }, skyShare: { value: sky }, farness: { value: far }, mirrored: { value: 0 }, forming: { value: 1 }, green: { value: 1 }, settle: { value: 0 } }
+  const uniforms = { ...air, rockColour: { value: colour }, rockLight: { value: light_ }, rockForm: { value: form_ }, skyShare: { value: sky }, farness: { value: far }, mirrored: { value: 0 }, nearer: { value: 0 }, forming: { value: 1 }, green: { value: 1 }, settle: { value: 0 } }
   // A curved screen at the distance of the shore.
   const COLUMNS = 160, R = 5200, points: number[] = [], index: number[] = []
   for (let i = 0; i <= COLUMNS; i++) {
@@ -86,8 +86,8 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
   const still = new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide, blending: THREE.NoBlending,
     // Behind the solid model during the hand-over, but still in front of the sky.
-    vertexShader: 'uniform float settle;varying vec3 world;void main(){world=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);if(settle<1.)gl_Position.z=gl_Position.w*.999998;}',
-    fragmentShader: airGLSL + light + `varying vec3 world;
+    vertexShader: 'uniform float settle;varying vec3 world,seen;void main(){world=position;vec4 w=modelMatrix*vec4(position,1.);seen=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;if(settle<1.)gl_Position.z=gl_Position.w*.999998;}',
+    fragmentShader: airGLSL + light + `varying vec3 world,seen;uniform float nearer;
       void main(){
         vec2 st=place(world);vec3 ray=normalize(world-vec3(0.,${EYE},0.));float away;
         vec4 c=lit(st,ray,0.,away);
@@ -97,7 +97,9 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
           ridge=shore+(1.-shore)*pow(smoothstep(.004,.14,side),1.5)*(.72+.38*vnoise(vec2(st.x*60.,7.))+.18*vnoise(vec2(st.x*190.,3.)));
         c.a*=smoothstep(0.,.006,side)*(1.-smoothstep(ridge-.006,ridge,st.y));
         if(c.a<.01)discard;
-        vec3 view=normalize(world-cameraPosition);
+        vec3 view=normalize(seen-cameraPosition);
+        // A glider that has come closer looks through less air.
+        away=max(300.,away-nearer*max(0.,-ray.z));
         // Clear mountain air: the range keeps its own colour, and at sunset stands dark against the glow.
         c.rgb=throughAir(c.rgb,view,away*mix(.5,.3,smoothstep(.15,-.02,sunDirection.y)));
         // Kilometres of air soften and cool the far rock.
@@ -244,6 +246,16 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
   return {
     group, solid,
     mirror(on: boolean) { uniforms.mirrored.value = on ? 1 : 0 },
+    // Keeps the range where a glider can reach it: it comes closer as the eye
+    // flies towards it, up to APPROACH metres, and otherwise keeps its distance,
+    // so the picture is never seen from the side or from behind.
+    follow(eye: THREE.Vector3) {
+      // While the solid range rises in the opening, it stays where it was baked.
+      if (solids.some((s) => s.visible)) { group.position.set(0, 0, 0); uniforms.nearer.value = 0; return }
+      const a = THREE.MathUtils.clamp(-eye.z, 0, APPROACH)
+      group.position.set(eye.x, 0, eye.z + a)
+      uniforms.nearer.value = a
+    },
     // 0 = still beneath the sea, 1 = standing.
     form(value: number, green = 1, settle = 1) {
       uniforms.forming.value = value

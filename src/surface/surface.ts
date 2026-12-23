@@ -41,6 +41,7 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     weather.update(camera, sky, dt, haste)
+    land?.follow(camera.position)
     field.draw(renderer)
   }
   return {

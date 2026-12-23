@@ -36,6 +36,8 @@ async function pose(query: string) {
     weather: word('weather') as Weather['name'],
     turn: asked.has('turn') ? number('turn', 0.35) : undefined,
     drift: asked.get('drift')?.split(',').map(Number),
+    place: asked.get('place')?.split(',').map(Number),
+    lift: asked.has('lift') ? number('lift', 0) : undefined,
   })
   document.documentElement.dataset.done = query
 }
