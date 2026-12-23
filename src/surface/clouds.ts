@@ -87,11 +87,11 @@ vec4 weatherAt(vec2 q){return textureLod(weatherMap,q/58.,0.);}
 // Thickness of cloud before its edges are worn away.
 float heap(vec3 p,float h,vec4 w){
   // Fair weather gathers into islands with open sky between. Grey weather closes.
-  float gather=lift(w.r,.30,.72),want=clamp(cumulus*(.26+1.30*gather)+(gather-.5)*.34*(1.-grey),0.,1.);
+  float gather=lift(w.r,.30,.72),want=clamp(cumulus*(.42+1.30*gather)+(gather-.5)*.34*(1.-grey),0.,1.);
   want=mix(want,.80+.20*gather,smoothstep(.30,.95,grey));
   float top=mix(mix(.30,1.,lift(w.g,.34,.68))*(.42+.75*want),.40+.34*w.g,grey);
   float shape=lift(h,0.,.07)*(1.-smoothstep(top*.42,top,h));
-  float n=textureLod(puffs,(p+vec3(0.,turnover,0.))/vec3(6.1,5.2,6.1),0.).r;
+  float n=textureLod(puffs,(p+vec3(0.,turnover,0.))/vec3(9.5,7.4,9.5),0.).r;
   return lift(n*shape,1.-want,1.)*want;
 }
 float cloud(vec3 p,float h,vec4 w,float fine){
@@ -162,7 +162,7 @@ void main(){
       // Skylight comes down from above, so hollows and flat undersides stay blue and dim.
       float over=heap(p+vec3(0.,.16,0.),h+.16/slab.y,w)*.22+heap(p+vec3(0.,.48,0.),h+.48/slab.y,w)*.46;
       float up=clamp(h*1.35,0.,1.),roof=exp(-over*thick*mix(.20,.09,grey));
-      vec3 all=sunny*light*1.32+(skyAbove*mix(.20,1.,roof)*mix(.62,1.,up)+seaBelow*(1.-up)*.55)*.3183*.92;
+      vec3 all=sunny*light*1.32+(skyAbove*mix(.20,1.,roof)*mix(.62,1.,up)+seaBelow*(1.-up)*.55)*.3183*.74;
       float keep=exp(-sigma*ds);
       sum+=all*T*(1.-keep);far+=t*T*(1.-keep);weight+=T*(1.-keep);T*=keep;
       t+=ds;
@@ -225,7 +225,7 @@ export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atm
   const drift = new THREE.Vector2(37, 12), vertexShader = 'varying vec2 st;void main(){st=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}'
   const shared = {
     puffs: { value: puffs.texture }, wisps: { value: wisps.texture }, weatherMap: { value: map.texture }, drift: { value: new THREE.Vector2() },
-    turnover: { value: 0 }, cumulus: { value: 0.4 }, high: { value: 0.2 }, grey: { value: 0 }, slab: { value: new THREE.Vector2(1.9, 2.1) }, key: { value: new THREE.Vector3(0, 1, 0) },
+    turnover: { value: 0 }, cumulus: { value: 0.4 }, high: { value: 0.2 }, grey: { value: 0 }, slab: { value: new THREE.Vector2(1.45, 3.1) }, key: { value: new THREE.Vector3(0, 1, 0) },
   }
   const make = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending })
   const layer = { value: 0 }
@@ -288,7 +288,7 @@ export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atm
   }
   function weather(w: Weather, light: Daylight) {
     shared.cumulus.value = w.cumulus; shared.high.value = w.high; shared.grey.value = w.grey
-    shared.slab.value.set(1.9 - 0.75 * w.grey, 2.1)
+    shared.slab.value.set(1.45 - 0.5 * w.grey, 3.1)
     shared.key.value.copy(light.keyFrom)
     shared.drift.value.copy(drift)
   }
