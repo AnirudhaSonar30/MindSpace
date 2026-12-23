@@ -136,7 +136,7 @@ float cloud(vec3 p,float h,vec4 w,float fine){
   return d*(.35+.65*smoothstep(0.,.30,d));
 }`
 const lit = throughGLSL + skyMapGLSL + unplace + vapour + /* glsl */ `
-uniform vec3 key,keyTint,skyAbove,seaBelow;uniform float keyPower,tick,rough;
+uniform vec3 key,keyTint,skyAbove,seaBelow;uniform float keyPower,tick,rough,seek;
 varying vec2 st;
 const float PI=3.14159265;
 float grain(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -169,8 +169,8 @@ void main(){
       vec3 p=d*t;p.y=sqrt((${R.toFixed(1)}+p.y)*(${R.toFixed(1)}+p.y)+dot(p.xz,p.xz))-${R.toFixed(1)};
       float h=(p.y-slab.x)/slab.y;p.xz-=drift;vec4 w=weatherAt(p.xz);
       if(!within){
-        if(heap(p,h,w)>0.){t-=big*.4;within=true;empty=0;t+=big*.1*j;continue;}
-        t+=big*.4*max(1.,t*.016);continue;
+        if(heap(p,h,w)>0.){t-=big*seek;within=true;empty=0;t+=big*.25*seek*j;continue;}
+        t+=big*seek*max(1.,t*.016);continue;
       }
       // Deep inside, where little more can be seen, the steps grow longer.
       float ds=big*.26*max(1.,t*.02)*(1.+2.6*(1.-T));
@@ -261,7 +261,7 @@ export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atm
   const layer = { value: 0 }
   // The painting keeps the light and weather of the moment it was begun.
   const still = Object.fromEntries(Object.entries(shared).map(([k, u]) => [k, { value: u.value instanceof THREE.Texture ? u.value : typeof u.value === 'number' ? u.value : u.value.clone() }])) as unknown as typeof shared
-  const painting = { ...still, passMap: sky.passMap, skyMap: sky.skyMap, keyTint: { value: new THREE.Color() }, keyPower: { value: 1 }, skyAbove: { value: new THREE.Color() }, seaBelow: { value: new THREE.Color() }, tick: { value: 0 }, rough: { value: 1 } }
+  const painting = { ...still, passMap: sky.passMap, skyMap: sky.skyMap, keyTint: { value: new THREE.Color() }, keyPower: { value: 1 }, skyAbove: { value: new THREE.Color() }, seaBelow: { value: new THREE.Color() }, tick: { value: 0 }, rough: { value: 1 }, seek: { value: modest ? 1 : 0.4 } }
   const puff = make(puffShader, { layer }), wisp = make(wispShader, { layer }), chart = make(mapShader, {}), paint = make(lit, painting), dark = make(shadeShader, shared)
   const scene = new THREE.Scene(), camera = new THREE.Camera(), quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2))
   quad.frustumCulled = false
