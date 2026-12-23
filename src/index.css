@@ -52,3 +52,12 @@ html, body, #root {
   transition: max-width 0.5s ease, opacity 0.5s ease;
 }
 .mode-nav.nav-icons .mode-btn { padding: 9px 16px; }
+
+body :is(button, a, input, textarea, [tabindex]:not(h1, h2, h3)):focus-visible {
+  outline: 2px solid white !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #031a30 !important;
+}
+@media (pointer: coarse) {
+  body .mode-nav .mode-btn { min-width: 44px; min-height: 44px; }
+}

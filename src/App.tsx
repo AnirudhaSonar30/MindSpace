@@ -172,6 +172,8 @@ function ModeNav({ mode, onMode, iconOnly }: ModeNavProps) {
       {items.map(it => (
         <button
           key={it.id}
+          aria-label={it.label}
+          aria-pressed={mode === it.id}
           className={'mode-btn' + (mode === it.id ? ' active' : '')}
           onClick={() => onMode(it.id)}
         >

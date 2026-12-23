@@ -105,8 +105,15 @@ input:focus-visible {
   outline-offset: 4px;
 }
 /* Headings receive focus only from script, so screen readers start in the right place: no ring. */
-[tabindex='-1']:focus {
+:is(h1, h2, h3)[tabindex='-1']:focus {
   outline: none;
+  box-shadow: none;
+}
+/* Keep keyboard focus legible over both white water and deep shade. */
+main :is(button, a, input, textarea, [tabindex]:not(h1, h2, h3)):focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #031a30;
 }
 button:hover,
 a:hover {

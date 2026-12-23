@@ -245,6 +245,7 @@ export function Sanctuary() {
     el.addEventListener('webglcontextrestored', restore)
     el.addEventListener('oceanerror', fallback)
     function connect(restoring: boolean) {
+      let lastCaption = -Infinity
       let count: ReturnType<typeof ages> | undefined
       try {
         scene.current = ocean(
@@ -274,7 +275,8 @@ export function Sanctuary() {
                 if (!el) return
                 if (age.current) (count ??= ages(age.current))(years(t, held))
                 const caption = lines.find(line => t > line.from && t < line.to)?.text ?? ''
-                if (announce.current && announce.current.textContent !== caption) {
+                if (caption && announce.current && announce.current.textContent !== caption && t - lastCaption >= 2.6 * PACE) {
+                  lastCaption = t
                   announce.current.textContent = caption
                 }
                 Array.from(el.querySelectorAll('p')).forEach((p, i) => {
@@ -734,7 +736,7 @@ export function Sanctuary() {
             <button
               key={stop.name}
               style={{ '--stop': i } as React.CSSProperties}
-              aria-label={stop.name}
+              aria-label={night && i === 0 ? 'Moonlight' : stop.name}
               aria-current={i === zone ? 'location' : undefined}
               onClick={() => navigate(i)}
             >
