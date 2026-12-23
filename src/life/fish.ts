@@ -7,7 +7,7 @@ type Specimen = { geometry: T.BufferGeometry; material: T.MeshStandardMaterial }
 type Catalogue = Map<string, Specimen>
 const catalogues = new WeakMap<Light, Promise<Catalogue>>()
 export const neighbour = new WeakMap<CameraTime, T.Group>()
-async function specimens() {
+export async function specimens() {
   const { scene } = await loader().loadAsync(asset('fish'))
   scene.updateMatrixWorld(true)
   const list: Catalogue = new Map()
@@ -44,7 +44,7 @@ async function specimens() {
   return list
 }
 
-const vertex = `
+export const vertex = `
 uniform float time;
 uniform vec3 wake[5],visitor;
 varying vec3 site,axis,rest;
@@ -79,10 +79,12 @@ void main(){
     vec3 ahead=normalize(hunter(a+.028)-centre);
     float size=.70;
    #else
-    float a=seed.x+time*.5*(FLOW==1?.27:.118)*(.94+.12*id);
-    float k=seed.z+.235*time;
+    float a=seed.x+time*(FLOW==1?.135:.059);
+    float drift=FLOW==1?.19:.075;
+    float k=seed.z+drift*time;
     centre=path(a,seed.y,k);
-    vec3 ahead=normalize(path(a+.015,seed.y,k+.024)-centre);
+    float stepA=FLOW==1?.0135:.0059;
+    vec3 ahead=normalize(path(a+stepA,seed.y,k+.1*drift)-path(a-stepA,seed.y,k-.1*drift));
     float size=FLOW==1?.19:.24;
     #if FLOW==1
      vec3 split=vec3(0.);
@@ -91,7 +93,7 @@ void main(){
        split+=d*2.4*exp(-2.6*dot(d,d));
      }
      centre+=split;
-     ahead=normalize(ahead+1.35*split);
+     ahead=normalize(ahead+.38*split);
     #endif
    #endif
    vec3 lateral=normalize(cross(vec3(0.,1.,0.),ahead));
@@ -119,13 +121,29 @@ void main(){
  #if !PIGMENT
  tex=position.zy;
  #endif
- float beat=time*.5*(4.3+id*2.5)+id*41.;
- float h=max(.0,.35-position.z);
- float phase=beat+position.z*5.8;
- float turn=.085*sin(time*.45+id*11.)+.63*dot(steer,normalize(basis[0]));
- float slope=.19*h*(5.8*h*cos(phase)-2.*sin(phase))+turn;
+ // Integrate speed into phase rather than multiplying changing speed by time.
+ float bodyLength=length(basis[2]);
+ #if FLOW==0
+   float beat=instanceMatrix[0].w;
+ #else
+   // Mean cruise speed plus a periodic correction for the long sides of the oval.
+   float speed=FLOW==3?.37:(FLOW==1?.22:.26);
+   float rate=.36+.33*speed/bodyLength;
+   float beat=6.2831853*rate*time+id*41.+(FLOW==2?.68:-.36)*sin(2.*a);
+ #endif
+ float glide=smoothstep(.23,.62,bodyLength)*smoothstep(.2,.95,sin(time*1.14+id*27.));
+ float stroke=1.-.72*glide;
+ float h=.5-position.z;
+ float phase=beat-5.6*h;
+ float amp=.104*h*h*h;
+ float yaw=.024*sin(beat+1.2)+.63*dot(steer,normalize(basis[0]));
+ float slope=stroke*(5.6*amp*cos(phase)-.312*h*h*sin(phase))+yaw;
  vec3 p=position;
- p.x+=.19*h*h*sin(phase)+turn*p.z;
+ p.x+=stroke*amp*sin(phase)+yaw*p.z;
+ // The scans have no fin bones. Feather just the outer edges behind the gills.
+ float fin=smoothstep(.055,.105,abs(position.x))*(1.-smoothstep(.045,.15,abs(p.z-.14)))
+          *(1.-smoothstep(.04,.12,abs(p.y+.035)));
+ p.y+=.014*fin*sin(beat*1.6+abs(p.x)*18.);
  site=centre+basis*p;
  // Rotate the scanned object-space normal with the local spine tangent.
  float c=inversesqrt(1.+slope*slope),s=c*slope;
@@ -176,6 +194,8 @@ export function fish(
       p: T.Vector3
       v: T.Vector3
       next: T.Vector3
+      heading: number
+      beat: number
       phase: number
       priority: number
       detailed: boolean
@@ -216,7 +236,7 @@ export function fish(
           const a = (i * 6.283185) / count
           mesh.setMatrixAt(
             i,
-            matrix.makeTranslation(a + 0.22 * sin(a * 4), sin(i * 92.1) * 0.64, i * 2.4),
+            matrix.makeTranslation(a + (0.65 / count) * sin(i * 79.3), sin(i * 92.1) * 0.64, i * 2.4),
           )
         }
       } else mesh.count = 0
@@ -238,7 +258,8 @@ export function fish(
           p: home.clone(),
           v: new T.Vector3(),
           next: new T.Vector3(),
-          phase: i * 2.4 + z,
+          heading: 0, beat: 0,
+          phase: i * 2.399963 + z,
           priority: 0,
           detailed: false,
         }))
@@ -303,6 +324,17 @@ export function fish(
           f.p.copy(goal)
           f.v.set(-sin(a), 0.1 * cos(a), cos(a)).multiplyScalar(slow * 0.4)
         }
+        const length = size * (1 + 0.18 * sin(f.phase * 14))
+        const rate = 0.36 + 0.33 * f.v.length() * 0.5 / length
+        if (reset) {
+          f.heading = Math.atan2(f.v.x, f.v.z)
+          f.beat = f.phase * 17 + time.value * rate * 2 * Math.PI
+        } else {
+          const turn = Math.atan2(f.v.x, f.v.z) - f.heading
+          const arc = Math.atan2(sin(turn), cos(turn))
+          f.heading += T.MathUtils.clamp(arc * (1 - Math.exp(-5 * dt)), -2.6 * dt, 2.6 * dt)
+          f.beat += 2 * dt * rate * 2 * Math.PI
+        }
         f.next.copy(goal).sub(f.p).multiplyScalar(1.3)
         for (const other of fish) {
           if (other === f) continue
@@ -345,12 +377,15 @@ export function fish(
         pose.position.copy(f.p)
         pose.rotation.set(
           graze ? 0.54 + 0.23 * sin(t + f.phase) : -0.18 * sin(t * 0.87 + f.phase),
-          Math.atan2(f.v.x, f.v.z),
+          f.heading,
           0.08 * sin(t + f.phase),
           'YXZ',
         )
         pose.scale.setScalar(size * (1 + 0.18 * sin(f.phase * 14)))
         pose.updateMatrix()
+        // The shader reads only the affine xyz rows. Keep the beat with the
+        // individual even when the detail shortlist changes its instance slot.
+        pose.matrix.elements[3] = f.beat
         const mesh = f.detailed ? near : far
         mesh.setMatrixAt(mesh.count++, pose.matrix)
       }

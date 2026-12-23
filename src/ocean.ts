@@ -272,6 +272,7 @@ export function ocean(
   }
   // One frame of sea, sky and reef. The window in front of the eye decides what
   // is seen: air above the waterline, water below it, and often both at once.
+  let study: { scene: THREE.Scene; track: (dt: number) => void } | undefined
   function picture(frame: THREE.WebGLRenderTarget, dt: number, over?: () => void) {
     const d = depth.value, { x: w, y: h } = resolution, aspect = w / h, wet = d > 0.02
     // The reef travels with the visitor, wherever on the open sea they are.
@@ -282,8 +283,9 @@ export function ocean(
       x: camera.position.x - x, y: camera.position.y + SEA, z: camera.position.z - z + REEF_Z,
       pitch: camera.rotation.x, yaw: camera.rotation.y, roll: camera.rotation.z, fov: camera.fov, hold: 1 - smoothstep(d, 0.47, 0.57), zoom: controls.zoom,
     })
+    study?.track(dt)
     deep.update(renderer, wet)
-    if (wet) marine.cast(renderer)
+    if (wet && !study) marine.cast(renderer)
     // Where daylight ends, the visitor has a light of their own. It looks where they look.
     const { lamp, aimed } = deep.uniforms, tall = Math.tan((marine.camera.fov * Math.PI) / 360)
     const dusk = Math.max(smoothstep(d, 0.75, 0.93), night.value * smoothstep(d, 0.5, 0.58))
@@ -293,13 +295,14 @@ export function ocean(
     const high = camera.position.y - above.field.height(camera.position.x, camera.position.z), reach = 0.34 + 0.2 * above.field.storm.value * Number(d > 0)
     // Beside the paper boat the eye stays just above the water: never half under it.
     const boating = story.object.visible && d <= 0.02
-    const touching = !boating && high + 0.9 * (lean - half) < reach, under = d >= 0.575 || high + 0.9 * (lean + half) < -reach
+    const touching = !boating && high + 0.9 * (lean - half) < reach, under = !!study || d >= 0.575 || high + 0.9 * (lean + half) < -reach
     deep.line.split.value = touching && !under ? 1 : 0
     const below = () => {
       deep.view(marine.camera, h, !under)
       renderer.clearDepth()
       deep.background(renderer)
-      marine.render(renderer)
+      if (study) renderer.render(study.scene, marine.camera)
+      else marine.render(renderer)
       deep.beams(renderer, w, h)
     }
     if (under) {
@@ -442,6 +445,20 @@ export function ocean(
   document.addEventListener('visibilitychange', sync)
   return {
     seek,
+    // Studio only. Keep the actual water, lighting and frame clock.
+    async inspection() {
+      await loading
+      return {
+        time, light: deep.uniforms, camera: marine.camera,
+        start(at: number, subject: THREE.Scene, track: (dt: number) => void) {
+          study = { scene: subject, track }
+          target = depth.value = at
+          diveReady = true
+          paused = false
+          sync()
+        },
+      }
+    },
     // One exact moment, held still. Used by the studio page.
     async pose(at: { depth: number; time: number; part?: Part; weather?: Weather['name']; turn?: number; drift?: number[]; yaw: number; birth?: number }) {
       await loading

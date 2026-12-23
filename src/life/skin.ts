@@ -72,7 +72,10 @@ export function skin(
  }
  void main(){
    // Stable coverage preserves opaque depth and the water distance in alpha.
-   float cover=presence*smoothstep(3.,5.,distance(cameraPosition,site));
+   float cover=presence;
+   #ifndef STUDIO_CLOSE
+   cover*=smoothstep(3.,5.,distance(cameraPosition,site));
+   #endif
    if(cover<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
    vec3 v=normalize(site-cameraPosition);
    #if SPECIES==4
@@ -120,7 +123,9 @@ export function skin(
      albedo*=1.58;
     #endif
    #else
-    thin=.45*smoothstep(.25,.49,abs(rest.z));
+    float tail=smoothstep(.29,.46,-rest.z);
+    float fin=smoothstep(.095,.19,abs(rest.y))*(1.-smoothstep(.02,.065,abs(rest.x)));
+    thin=.12+.49*max(tail,fin);
     #if !PIGMENT
      albedo=mix(vec3(.53,.63,.61),vec3(.05,.12,.155),smoothstep(-.09,.11,rest.y));
      #if GOLD
@@ -128,7 +133,9 @@ export function skin(
      #endif
      albedo*=.09+.91*smoothstep(.016,.032,length(rest.zy-vec2(.36,.017)));
     #endif
-    albedo*=tint;
+    float belly=1.-smoothstep(-.11,.09,rest.y);
+    albedo=mix(albedo,vec3(.48,.55,.53),.14*belly*belly);
+    albedo*=tint*mix(.68,1.08,belly);
    #endif
    float facing=clamp(-dot(n,v),0.,1.);
    float fresnel=.02+.98*pow(1.-facing,5.);
@@ -144,11 +151,18 @@ export function skin(
     glow+=albedo*(wide*.52+low*.72)*(1.-top);
     glow+=top*shade*beam*(.046*netAt(site,1.18)+.088*pow(max(0.,dot(reflection,sunIn)),6.));
     glow+=high*(.09+.24*top)*pow(1.-facing,3.);
-   #elif SILVER
-    float flank=1.-smoothstep(.045,.14,abs(rest.y));
-    vec3 glint=normalize(reflection+.14*(hash(floor(tex*128.))-.5));
-    glow+=flank*(.72*openWater(glint)+beam*shade*.45*pow(max(0.,dot(glint,sunIn)),72.));
-    albedo*=.59;
+   #elif SPECIES==4
+    float flank=(1.-smoothstep(.045,.14,abs(rest.y)))*(1.-tail);
+    float wrap=smoothstep(-.72,.86,n.y);
+    glow+=albedo*high*open*(.04+.14*wrap);
+    // Reflect a narrow strip of sky as the spine rolls through the light.
+    float strip=reflection.y-.48;
+    float sheen=exp(-56.*strip*strip)*flank*open;
+    glow+=high*sheen*(SILVER==1?.54:.16);
+    #if SILVER
+     glow+=flank*(.48*openWater(reflection)+beam*shade*.32*pow(max(0.,dot(reflection,sunIn)),56.));
+     albedo*=.68;
+    #endif
    #endif
    glow+=plankton(rest,distance(site,cameraPosition));
    gl_FragColor=immerse(albedo,n,site,glow,thin,shade,open);
