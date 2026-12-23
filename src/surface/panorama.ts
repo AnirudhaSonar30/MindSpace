@@ -41,11 +41,11 @@ vec4 lit(vec2 st,vec3 ray,float wet,out float away){
   float shine=sunshine(ground),direct=max(0.,dot(n,sunDirection))*mix(sunlit,moonlit,step(.5,night))*shine;
   // The summits stand in sunlight before it reaches the sea, and after it has left.
   vec3 beam=mix(sunColour,peakColour,clamp(high/1300.,0.,1.)*step(night,.5));
-  vec3 rock=a.rgb*mix(1.,.42,wet);
+  vec3 rock=a.rgb*.86*mix(1.,.42,wet);
   vec3 bounce=beam*.050*open*shine;
   // After dark the eye opens and colour drains to blue.
   rock=mix(rock,dot(rock,vec3(.25,.62,.13))*vec3(.86,1.,1.16),night*.72);
-  vec3 sky=mix(groundLight,skyLight,.5+.5*n.y)*open*1.2;
+  vec3 sky=mix(groundLight,skyLight,.5+.5*n.y)*open*.72;
   // Starlight and moonlight find the pale rock first.
   sky+=night*open*(vec3(.085,.135,.215)+vec3(.30,.40,.55)*moonGlow*(.35+.65*max(0.,n.y*.6+.4)));
   return vec4(rock*(beam*direct+sky+bounce)/PI,a.a);
@@ -98,6 +98,8 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
         if(c.a<.01)discard;
         vec3 view=normalize(world-cameraPosition);
         c.rgb=throughAir(c.rgb,view,away);
+        // Kilometres of air soften and cool the far rock.
+        c.rgb=mix(c.rgb,haze(view),smoothstep(1200.,9000.,away)*.22*(1.-night));
         float y=max(0.,ray.y*away);
         float bank=.35+1.1*vnoise(vec2(atan(ray.x,-ray.z)*11.+time*.006,y*.004+time*.003));
         float mist=exp(-y/(22.+70.*rain+44.*night*bank))*smoothstep(900.,5200.,away)*mix(.16,.62*min(bank,1.15),night);
