@@ -72,6 +72,7 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
     sunDirection: v3(), sunColour: c3(), skyLight: c3(), groundLight: c3(), sunAt: v3(), moonAt: v3(), sunFace: c3(), moonFace: c3(), moonMap: { value: moonMap }, peakColour: c3(), sunWay: { value: 0 }, moonWay: { value: 0 }, moonGlow: { value: 0 },
   }
   const material = new THREE.ShaderMaterial({
+    defines: modest ? {} : { CLOUD_SHARP: 1 },
     uniforms: { ...uniforms, unproject: { value: new THREE.Matrix4() } }, depthWrite: false, depthTest: true,
     vertexShader: 'uniform mat4 unproject;varying vec3 ray;void main(){vec4 p=unproject*vec4(position.xy,1.,1.);ray=p.xyz/p.w;gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader: airGLSL + 'varying vec3 ray;void main(){gl_FragColor=vec4(min(skyColour(normalize(ray),0.),vec3(24.)),1.);}',

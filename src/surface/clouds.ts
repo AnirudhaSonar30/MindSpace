@@ -29,10 +29,38 @@ vec3 placeOf(vec2 st){
 export const cloudGLSL = cloudPlaceGLSL + /* glsl */ `
 uniform sampler2D cloudsBefore,cloudsNow,cloudShade;uniform vec4 cloudDrift;uniform float cloudMix;
 vec3 carried(vec2 q,vec2 drift){q-=drift;return normalize(vec3(q.x,${HEIGHT.toFixed(2)}-dot(q,q)/${(2 * R).toFixed(1)},q.y));}
+#ifdef CLOUD_SHARP
+uniform vec2 cloudWind;
+float cloudHash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+float cloudNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(cloudHash(i),cloudHash(i+vec2(1,0)),f.x),mix(cloudHash(i+vec2(0,1)),cloudHash(i+1.),f.x),f.y);}
+// The picture is painted coarser than the screen, so near the eye its edges are
+// worn into finer heads at the screen's own resolution.
+vec4 crisp(sampler2D map,vec2 at){
+  vec2 px=1./vec2(textureSize(map,0));
+  vec4 c=textureLod(map,at,0.);
+  if(c.a<.002)return c;
+  vec4 s=textureLod(map,at+vec2(px.x,0.),0.)+textureLod(map,at-vec2(px.x,0.),0.)+textureLod(map,at+vec2(0.,px.y),0.)+textureLod(map,at-vec2(0.,px.y),0.);
+  // The march leaves a fine hatching of grain; its neighbours smooth it away.
+  return c*.4+s*.15;
+}
+#endif
 vec4 cloudsAt(vec3 d,float lod){
   float y=max(d.y,-.008),t=${R.toFixed(1)}*(sqrt(y*y+${((2 * HEIGHT) / R + (HEIGHT / R) ** 2).toFixed(9)})-y);
-  vec2 q=d.xz*t;
-  return mix(textureLod(cloudsBefore,cloudPlace(carried(q,cloudDrift.xy)),lod),textureLod(cloudsNow,cloudPlace(carried(q,cloudDrift.zw)),lod),cloudMix);
+  vec2 q=d.xz*t,a=cloudPlace(carried(q,cloudDrift.xy)),b=cloudPlace(carried(q,cloudDrift.zw));
+#ifdef CLOUD_SHARP
+  if(lod<.5){
+    vec4 k=mix(crisp(cloudsBefore,a),crisp(cloudsNow,b),cloudMix);
+    if(k.a>.002&&k.a<.995){
+      vec2 w=(q-cloudWind)*3.2;
+      float n=cloudNoise(w)*.45+cloudNoise(w*2.3+7.1)*.3+cloudNoise(w*5.1+3.7)*.25;
+      float e=clamp((k.a-n*.38)/(1.-n*.38),0.,1.);
+      e=mix(e,e*e*(3.-2.*e),.6);
+      k*=e/k.a;
+    }
+    return k;
+  }
+#endif
+  return mix(textureLod(cloudsBefore,a,lod),textureLod(cloudsNow,b,lod),cloudMix);
 }
 float cloudOpen(vec2 p){
   vec2 u=p/${(REACH * 1000).toFixed(1)}+.5,e=abs(u-.5);
@@ -87,12 +115,14 @@ vec4 weatherAt(vec2 q){return textureLod(weatherMap,q/58.,0.);}
 // Thickness of cloud before its edges are worn away.
 float heap(vec3 p,float h,vec4 w){
   // Fair weather gathers into islands with open sky between. Grey weather closes.
-  float gather=lift(w.r,.30,.72),want=clamp(cumulus*(.42+1.30*gather)+(gather-.5)*.34*(1.-grey),0.,1.);
+  float gather=lift(w.r,.30,.72),want=clamp(cumulus*(.84+.95*gather)+(gather-.5)*.22*(1.-grey),0.,1.);
   want=mix(want,.80+.20*gather,smoothstep(.30,.95,grey));
   float top=mix(mix(.30,1.,lift(w.g,.34,.68))*(.42+.75*want),.40+.34*w.g,grey);
-  float shape=lift(h,0.,.07)*(1.-smoothstep(top*.42,top,h));
-  float n=textureLod(puffs,(p+vec3(0.,turnover,0.))/vec3(9.5,7.4,9.5),0.).r;
-  return lift(n*shape,1.-want,1.)*want;
+  // A flat foot where the air condenses, and above it rounded heads that narrow
+  // as they climb, so only the strongest cells tower.
+  float rel=h/max(top,.05),shape=lift(h,0.,.045)*(1.-smoothstep(.82,1.,rel));
+  float n=textureLod(puffs,(p+vec3(0.,turnover,0.))/vec3(3.6,3.1,3.6),0.).r;
+  return lift(n*shape-.42*rel*rel,1.-want,1.)*want;
 }
 float cloud(vec3 p,float h,vec4 w,float fine){
   float d=heap(p,h,w);
@@ -102,7 +132,7 @@ float cloud(vec3 p,float h,vec4 w,float fine){
   // Torn downwards at the foot, rounded like cauliflower above.
   wear=mix(1.-wear,wear,clamp(h*7.,0.,1.));
   wear=1.-wear;
-  d=lift(d,wear*.50*fine*(1.-.45*grey),1.);
+  d=lift(d,wear*.62*fine*(1.-.45*grey),1.);
   return d*(.35+.65*smoothstep(0.,.30,d));
 }`
 const lit = throughGLSL + skyMapGLSL + unplace + vapour + /* glsl */ `
@@ -115,7 +145,7 @@ float meet(float y,float H){return ${R.toFixed(1)}*(sqrt(y*y+2.*H/${R.toFixed(1)
 // Light thins on the way in, but what is scattered keeps arriving from all sides.
 float inside(float c,float tau){
   float sum=0.,a=1.,b=1.,g=1.;
-  for(int i=0;i<4;i++){sum+=b*(.70*lobe(c,.78*g)+.30*lobe(c,-.28*g))*exp(-tau*a);a*=.34;b*=.52;g*=.55;}
+  for(int i=0;i<4;i++){sum+=b*(.70*lobe(c,.78*g)+.30*lobe(c,-.28*g))*exp(-tau*a);a*=.34;b*=.47;g*=.55;}
   return sum;
 }
 float hash2(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -139,8 +169,8 @@ void main(){
       vec3 p=d*t;p.y=sqrt((${R.toFixed(1)}+p.y)*(${R.toFixed(1)}+p.y)+dot(p.xz,p.xz))-${R.toFixed(1)};
       float h=(p.y-slab.x)/slab.y;p.xz-=drift;vec4 w=weatherAt(p.xz);
       if(!within){
-        if(heap(p,h,w)>0.){t-=big;within=true;empty=0;t+=big*.26*j;continue;}
-        t+=big*max(1.,t*.016);continue;
+        if(heap(p,h,w)>0.){t-=big*.4;within=true;empty=0;t+=big*.1*j;continue;}
+        t+=big*.4*max(1.,t*.016);continue;
       }
       // Deep inside, where little more can be seen, the steps grow longer.
       float ds=big*.26*max(1.,t*.02)*(1.+2.6*(1.-T));
@@ -162,7 +192,7 @@ void main(){
       // Skylight comes down from above, so hollows and flat undersides stay blue and dim.
       float over=heap(p+vec3(0.,.16,0.),h+.16/slab.y,w)*.22+heap(p+vec3(0.,.48,0.),h+.48/slab.y,w)*.46;
       float up=clamp(h*1.35,0.,1.),roof=exp(-over*thick*mix(.20,.09,grey));
-      vec3 all=sunny*light*1.32+(skyAbove*mix(.20,1.,roof)*mix(.62,1.,up)+seaBelow*(1.-up)*.55)*.3183*.74;
+      vec3 all=sunny*light*1.6+(skyAbove*mix(.20,1.,roof)*mix(.62,1.,up)+seaBelow*(1.-up)*.55)*.3183*.66;
       float keep=exp(-sigma*ds);
       sum+=all*T*(1.-keep);far+=t*T*(1.-keep);weight+=T*(1.-keep);T*=keep;
       t+=ds;
@@ -206,7 +236,7 @@ void main(){
 }`
 
 export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atmosphere>, modest: boolean) {
-  const W = modest ? 1536 : 3072, H = modest ? 384 : 768, ACROSS = 16, UP = modest ? 6 : 12, TILES = ACROSS * UP
+  const W = modest ? 1536 : 3072, H = modest ? 384 : 1024, ACROSS = 16, UP = modest ? 6 : 16, TILES = ACROSS * UP
   const volume = (n: number, format: THREE.PixelFormat) => {
     const target = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false, format })
     // r168 replaces the constructor texture with a fresh Data3DTexture.
@@ -244,7 +274,7 @@ export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atm
     renderer.setRenderTarget(last)
   }
   const uniforms = {
-    cloudsBefore: { value: before.target.texture }, cloudsNow: { value: now.target.texture }, cloudShade: { value: shade.texture }, cloudDrift: { value: new THREE.Vector4() }, cloudMix: { value: 1 },
+    cloudsBefore: { value: before.target.texture }, cloudsNow: { value: now.target.texture }, cloudShade: { value: shade.texture }, cloudDrift: { value: new THREE.Vector4() }, cloudMix: { value: 1 }, cloudWind: { value: drift },
   }
   // How far the change from the last picture to the newest has gone: 0 to 1.
   let tile = TILES, share = 1, ready = false, painted = false, count = 0
@@ -255,10 +285,11 @@ export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atm
       else if (!(from instanceof THREE.Texture)) (to.value as THREE.Vector2).copy(from as THREE.Vector2)
     }
     painting.key.value.copy(light.aloft)
-    if (light.moonlit) painting.keyTint.value.copy(light.moon)
+    // By moonlight clouds glow silver-grey against the dark, brighter than the sky behind.
+    if (light.moonlit) painting.keyTint.value.copy(light.moon).multiplyScalar(2.6)
     else painting.keyTint.value.setRGB(1, 1, 1)
     painting.keyPower.value = light.moonlit ? 1 : light.power
-    painting.skyAbove.value.copy(light.sky)
+    painting.skyAbove.value.copy(light.sky).multiplyScalar(light.moonlit ? 1.8 : 1)
     painting.seaBelow.value.copy(light.ground)
     painting.tick.value = count = (count + 1) % 64
     // When the hours fly there is no time, and no need, for the finest detail.
