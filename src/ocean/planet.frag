@@ -4,7 +4,7 @@ uniform vec3 eye,sun;uniform mat3 view;uniform vec2 lens;
 uniform float level,life,cover,youth,filling,time,starry;
 // The first part of the story: how molten the rock is, how much dust still
 // circles it, whether the real maps have arrived, and the stones that fall.
-uniform float heat,dust,mapped,age;uniform vec4 hits[7];
+uniform float heat,dust,mapped,age;uniform vec4 hits[1];
 varying vec2 st;
 const float PI=3.14159265,SHELL=1.0016,TOP=1.032;
 const vec4 BOX=vec4(-100.,-70.,110.,85.)*PI/180.,NEAR=vec4(-4.,32.,32.,58.)*PI/180.;
@@ -29,9 +29,9 @@ vec2 molten(vec3 p,float low){
   float open=.50+.62*fbm(q*9.+bend*4.+time*.02)+.46*pow(seams,4.)+.26*pow(veins,5.);
   float shut=.20*heat+smoothstep(0.,.5,heat)*(1.12*pow(seams,13.)+.80*pow(veins,14.)+.46*pow(hair,10.));
   float k=mix(open,shut,solid)*smoothstep(0.,.30,heat);
-  for(int i=0;i<7;i++){
+  for(int i=0;i<1;i++){
     float a=age-hits[i].w;if(a<0.||a>7.)continue;
-    float s=.16+.13*fract(float(i)*.37+.2),d=acos(clamp(dot(p,hits[i].xyz),-1.,1.))+(noise(p*15.)-.5)*s*.35;
+    float s=.07,d=acos(clamp(dot(p,hits[i].xyz),-1.,1.))+(noise(p*15.)-.5)*s*.35;
     k+=3.1*exp(-d*d/(s*s*.07)-a*2.7)+1.25*exp(-d*d/(s*s*.30)-a*.42);
     float front=s*(.35+2.1*(1.-exp(-a*1.3)));
     k+=1.15*exp(-pow((d-front)/(s*.13),2.)-a*1.5);
@@ -152,10 +152,10 @@ vec4 disc(vec3 ray,float stop){
 // Falling stones: a hot head and a long tail, drawn by how near the line of sight passes.
 vec3 falling(vec3 ray,float stop){
   vec3 sum=vec3(0.);
-  for(int i=0;i<7;i++){
+  for(int i=0;i<1;i++){
     float a=hits[i].w-age;if(a<0.||a>1.1)continue;
     vec3 n=hits[i].xyz,across=normalize(cross(n,vec3(.3,1.,.2)+n.zxy));
-    vec3 way=normalize(n+across*(.9+.5*fract(float(i)*.61))),head=n+way*a*2.3,tail=head+way*(.10+.75*smoothstep(1.1,.0,a));
+    vec3 way=normalize(n+across*(.9+.5*fract(float(i)*.61))),head=n+way*a*2.3,tail=head+way*(.05+.32*smoothstep(1.1,.0,a));
     vec3 u=tail-head,w=eye-head;float uu=dot(u,u),ud=dot(u,ray),uw=dot(u,w),dw=dot(ray,w);
     float k=clamp((uw-ud*dw)/(uu-ud*ud),0.,1.),t=max(0.,k*ud-dw);if(t>stop)continue;
     float near=length(eye+ray*t-head-u*k),wide=.0042*(1.-.75*k)*(1.+.12*t);

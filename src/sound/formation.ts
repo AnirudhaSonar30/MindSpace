@@ -1,9 +1,13 @@
-import { orbit, stones } from '../ocean/orbit.ts'
+import { orbit, stones, PACE } from '../ocean/orbit.ts'
 
 // Render three stereo stems in memory. Shared phases keep bass mono-compatible.
-export function formation(rate: number) {
+// The score is written on the film's own clock. Rendering it at a lower rate,
+// with every pitch lowered to match, and playing it back at the true rate
+// shortens it to the film's pace with every note at its written pitch.
+export function formation(sampleRate: number) {
+  const rate = sampleRate / PACE
   const n = Math.ceil(rate * 22.3),
-    tau = Math.PI * 2,
+    tau = (Math.PI * 2) / PACE,
     sin = Math.sin
   let seed = 104729
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 2147483648 - 1
@@ -188,13 +192,14 @@ export function formation(rate: number) {
     }
   }
   // Each pair runs at two unrelated periods. Whole cycles meet at the seam.
+  // These loops play at their own pace, so they use the true rate and turn.
   for (const water of [false, true])
     for (const length of [5.3, 7.7]) {
-      const samples = new Float32Array(Math.round(rate * length))
+      const samples = new Float32Array(Math.round(sampleRate * length))
       let low = 0
       for (let i = 0; i < samples.length; i++) {
-        const t = i / rate,
-          u = (tau * i) / samples.length
+        const t = i / sampleRate,
+          u = (Math.PI * 2 * i) / samples.length
         low += 0.02 * (random() - low)
         const root = u * Math.round(length * (water ? 73.42 : 55))
         samples[i] =

@@ -1,6 +1,9 @@
 import type { Sky } from './sky/clock'
 import { tideLoop } from './ocean/song'
 import { paperSounds, type PaperCue } from './ocean/harp'
+import { PACE } from './ocean/genesis'
+// The opening's score, in real seconds.
+const FILM_END = 22.3 / PACE
 
 export function tide(onFailure: () => void, onReady: () => void) {
   const ctx = new AudioContext({ sampleRate: 32000 })
@@ -72,7 +75,7 @@ export function tide(onFailure: () => void, onReady: () => void) {
   }
   const opening = bus(ceiling)
   const stems = [bus(opening), bus(opening), bus(opening)]
-  const handover = 18.6
+  const handover = 18.6 / PACE
   let buffers: AudioBuffer[] = []
   let playing: { source: AudioBufferSourceNode; gain: GainNode }[] = []
   let picture: number | undefined
@@ -113,7 +116,7 @@ export function tide(onFailure: () => void, onReady: () => void) {
   }
   function follow(seconds: number, held = 0) {
     if (!forming || stopped || !Number.isFinite(seconds)) return
-    if (seconds < 0 || seconds >= 22.3) return calm()
+    if (seconds < 0 || seconds >= FILM_END) return calm()
     const bed =
       (seconds === 3.9 || seconds === 6.9) && (picture === seconds || (seconds === 6.9 && held > 0))
         ? seconds
@@ -136,7 +139,7 @@ export function tide(onFailure: () => void, onReady: () => void) {
     const sound = ctx.currentTime - origin
     const t = picture ?? sound
     if (t >= handover && ready && active === undefined && !loading) void change()
-    if (t >= 22.3) calm()
+    if (t >= FILM_END) calm()
     else clock = window.setTimeout(tick, 45)
   }
   function clearFormation(duration: number) {
@@ -158,7 +161,7 @@ export function tide(onFailure: () => void, onReady: () => void) {
   function form(seconds: number, held = 0) {
     if (stopped || finished) return
     if (forming) return follow(seconds, held)
-    if (!Number.isFinite(seconds) || seconds >= 22.3) {
+    if (!Number.isFinite(seconds) || seconds >= FILM_END) {
       calm()
       return
     }
@@ -178,7 +181,7 @@ export function tide(onFailure: () => void, onReady: () => void) {
         return b
       })
       const t = picture ?? ctx.currentTime - origin
-      if (t >= 22.3) return calm()
+      if (t >= FILM_END) return calm()
       align(t, t === 3.9 || t === 6.9 ? t : 0)
     }
     worker.postMessage(ctx.sampleRate)

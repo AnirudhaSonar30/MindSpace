@@ -80,7 +80,8 @@ export function planet(modest: boolean) {
       for (const k of ['level', 'life', 'cover', 'youth', 'filling', 'heat', 'dust', 'starry'] as const) u[k].value = now[k]
       quad.material = body
       // During the fall everything moves, so it can be drawn with fewer points.
-      if (t > 8) {
+      // Phones draw the whole planet this way: lighter on memory and heat.
+      if (t > 8 || modest) {
         const target = renderer.getRenderTarget(), w = Math.ceil(width * 0.68), h = Math.ceil(height * 0.68)
         if (quick.width !== w || quick.height !== h) quick.setSize(w, h)
         renderer.setRenderTarget(quick)

@@ -11,7 +11,7 @@ import { wakeField } from './ocean/wake'
 import { lens } from './ocean/lens'
 import { lookout, narrow } from './ocean/look'
 import { world as reefWorld } from './ocean/world'
-import { genesis, LANDFALL, LENGTH } from './ocean/genesis'
+import { genesis, LANDFALL, LENGTH, PACE } from './ocean/genesis'
 import { planet } from './ocean/planet'
 import { veilAt } from './ocean/orbit'
 import { patience, rehearse } from './ocean/gentle'
@@ -72,7 +72,7 @@ export function ocean(
   let birth = onBirth && !paused ? 0 : -1
   if (birth === 0) since = 20.1
   // Align the continuous sea clock with the turtle pass at reef entry.
-  if (birth === 0) time.value = REEF - 11.8
+  if (birth === 0) time.value = REEF - 11.8 / PACE
   let landed = birth < 0, hurry = false, idle = 0, cloud = 0, dived = false
   const held = 0
   const earth = birth === 0 ? planet(modest) : undefined
@@ -399,7 +399,7 @@ export function ocean(
       time.value += dt
       const previous = depth.value
       if (birth >= 0 && ready) {
-        birth += dt
+        birth += dt * PACE
         if (birth >= LENGTH) finishBirth()
         else {
           depth.value = genesis(birth).depth

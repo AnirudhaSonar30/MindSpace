@@ -23,10 +23,12 @@ export function track(t: number, keys: Key[]) {
 const rad = Math.PI / 180
 const spot = (lon: number, lat: number, out: Vector3) => out.set(Math.cos(lat * rad) * Math.sin(lon * rad), Math.sin(lat * rad), Math.cos(lat * rad) * Math.cos(lon * rad))
 
+// The film is authored on its own clock and played this much faster: about 16 s.
+export const PACE = 1.4
 // While anything is still loading, the story waits here, above the world ocean.
 export const WATERS = 6.9
-// Where the last stones fall, and when: longitude, latitude, second.
-export const stones = [[-84, 31, 0.95], [-41, -7, 1.55], [-66, 6, 2.05], [-97, -17, 2.4], [-33, 37, 2.8], [-72, 24, 3.2], [-50, -27, 3.6]]
+// One last stone falls, small and far: longitude, latitude, second.
+export const stones = [[-62, 14, 1.5]]
   .map(([lon, lat, at]) => { const v = spot(lon, lat, new Vector3()); return new Vector4(v.x, v.y, v.z, at) })
 
 export function orbit(t: number, held: number, wide: number) {

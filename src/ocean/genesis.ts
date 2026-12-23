@@ -8,6 +8,7 @@ const { smoothstep } = MathUtils
 // to become the Dolomites. The weather breaks, forests return, the water settles.
 // This is what happened: those peaks were a reef 240 million years ago.
 const SPACE = 2.8
+export { PACE } from './orbit'
 export const LENGTH = 19.5 + SPACE
 // The camera leaves space inside the cloud.
 export const LANDFALL = 7.1 + SPACE
@@ -37,8 +38,8 @@ export function genesis(seconds: number) {
     form: Math.min(1, Math.max(0, (t - 11.1) / 5.9)),
     // Fair weather for the fall; dark sky with a gap of light for the rising.
     tempest: track(t, [[10.5, 0], [11.9, 1], [13.5, 1], [15.6, 0]]),
-    storm: 1 + 2.3 * surge,
-    tremble: surge * 0.0038,
+    storm: 1 + 1.1 * surge,
+    tremble: 0,
     // Ages pass while we look at the reef. Then, over the new land, the sun comes up.
     sun: t < 11.4 ? 1 - smoothstep(t, 10.1, 11.3) : smoothstep(Math.max(0, (t - 13.4) / 6.1) ** 1.35, 0, 1),
     green: track(t, [[15.2, 0], [18.4, 1]]),

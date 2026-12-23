@@ -1,5 +1,5 @@
 import { Letter } from './Letter'
-import { lines, years } from './ocean/genesis'
+import { lines, years, PACE } from './ocean/genesis'
 import { ages } from './Ages'
 import { DriftControls, MotionButton } from './DriftControls'
 import { useEffect, useRef, useState } from 'react'
@@ -208,8 +208,9 @@ export function Sanctuary() {
                 audio.current?.calm()
                 return
               }
-              moment.current = [t, held]
-              audio.current?.follow(t, held)
+              // The score runs on real seconds; the film is authored on a slower clock.
+              moment.current = [t / PACE, held]
+              audio.current?.follow(t / PACE, held)
               const el = veil.current
               if (!el) return
               if (age.current) (count ??= ages(age.current))(years(t, held))
