@@ -1,4 +1,4 @@
-import { compile } from '../ocean/gentle'
+import { compile, phoneMaps } from '../ocean/gentle'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { decoder } from '../ocean/unpack'
@@ -24,6 +24,7 @@ export function rig(
   async function load(renderer: T.WebGLRenderer, camera: T.Camera) {
     if (!light) return
     const file = await loader().loadAsync(asset(name))
+    await phoneMaps(file.scene, 512)
     const clip = file.animations[0]
     const staging = new T.Scene()
     file.scene.traverse((o) => {

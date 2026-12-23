@@ -17,7 +17,7 @@ export function shadows(uniforms: Record<string, THREE.IUniform>, modest: boolea
     return t
   }
   const a = target(modest ? 1024 : 2048), b = target(modest ? 512 : 1024)
-  const heights = new THREE.WebGLRenderTarget(b.width, b.width, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+  const heights = new THREE.WebGLRenderTarget(b.width, b.width, { format: modest ? THREE.RedFormat : THREE.RGBAFormat, type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const box = new THREE.Box3(new THREE.Vector3(-8, -8, -15), new THREE.Vector3(8, SEA, 3))
   // The height the view from above was taken at, how deep it reached, and what an empty place reads as.
   const span = { value: new THREE.Vector3() }

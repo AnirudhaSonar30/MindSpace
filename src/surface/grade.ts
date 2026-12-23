@@ -3,8 +3,8 @@ import * as THREE from 'three'
 
 // One finishing pass for the whole world: soft bloom, film response, a little
 // lens falloff and grain. Nothing before this point is tone mapped.
-export function grade() {
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true })
+export function grade(modest = false) {
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: modest ? 0 : 4, stencilBuffer: true })
   const glow = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
   const vertexShader = 'varying vec2 st;void main(){st=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}'
   const texel = new THREE.Vector2()

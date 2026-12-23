@@ -1,4 +1,4 @@
-import { compile } from '../ocean/gentle'
+import { compile, phoneMaps } from '../ocean/gentle'
 import * as T from 'three'
 import { loader, asset } from './rig'
 import { skin, type Light, type CameraTime } from './skin'
@@ -9,6 +9,7 @@ const catalogues = new WeakMap<Light, Promise<Catalogue>>()
 export const neighbour = new WeakMap<CameraTime, T.Group>()
 export async function specimens() {
   const { scene } = await loader().loadAsync(asset('fish'))
+  await phoneMaps(scene, 320)
   scene.updateMatrixWorld(true)
   const list: Catalogue = new Map()
   scene.traverse((o) => {

@@ -17,7 +17,7 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
   const water = sea(weather.uniforms, field, reflection.texture, modest ? 130 : 230)
   const scene = new THREE.Scene(), things = new THREE.Group()
   scene.add(things, water.mesh, weather.dome, weather.starfield)
-  const finish = grade()
+  const finish = grade(modest)
   let width = 1, height = 1, disposed = false
   let land: Awaited<ReturnType<typeof panorama>> | undefined, form = 1
   const ready = panorama(renderer, weather.uniforms, modest, pause).then((result) => {

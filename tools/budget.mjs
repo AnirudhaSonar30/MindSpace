@@ -1,4 +1,5 @@
 // node tools/budget.mjs [CSS width height DPR coarse(0/1)]
+// Set SHORE=1 for the garden alone or CHANNEL=1 before the second shadow set.
 // Construct the real scene without a canvas. Count unique GPU storage, not
 // compressed downloads, CPU copies, compositor surfaces or driver alignment.
 import { build } from 'esbuild'
@@ -40,7 +41,8 @@ globalThis.fetch = async (req) => {
   if (!url.startsWith(local)) throw Error(url)
   return new Response(read('public/' + url.slice(local.length)))
 }
-globalThis.createImageBitmap = async (blob) => {
+globalThis.createImageBitmap = async (blob, options) => {
+  if (options?.resizeWidth) return { width: options.resizeWidth, height: options.resizeHeight }
   const [width, height] = size(Buffer.from(await blob.arrayBuffer()))
   return { width, height }
 }
@@ -93,6 +95,7 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'cjs',
   write: false,
+  logOverride: { 'empty-import-meta': 'silent' },
   external: ['three'],
   define: { 'import.meta.env.BASE_URL': JSON.stringify(local) },
   plugins: [
@@ -154,7 +157,7 @@ async function budget(innerWidth, innerHeight, devicePixelRatio, coarse) {
       }
     }
   }
-  globalThis.matchMedia = () => ({ matches: !!coarse })
+  globalThis.matchMedia = () => ({ matches: !!coarse, addEventListener() {}, removeEventListener() {} })
   globalThis.innerWidth = innerWidth
   globalThis.innerHeight = innerHeight
   const app = scene({}, (id) => modules[id.split('/').pop()] ?? require(id), watch)
@@ -169,7 +172,7 @@ async function budget(innerWidth, innerHeight, devicePixelRatio, coarse) {
     async compileAsync(root) {
       root.traverse((o) => {
         const name = labels.get(o.geometry)
-        if (name?.startsWith('life/')) objects.push([name, o])
+        if (name) objects.push([name, o])
       })
     },
   }
@@ -197,7 +200,8 @@ async function budget(innerWidth, innerHeight, devicePixelRatio, coarse) {
     deep,
   )
   app.lens(wake, depth, above.world.light.night, deep.line).begin(renderer, new T.Vector2(w, h), 0)
-  await Promise.all([above.ready, above.weather.stars, marine.prepare(renderer, pause)])
+  await Promise.all([above.ready, above.weather.stars, marine.garden(renderer, pause)])
+  if (!process.env.SHORE) await marine.prepare(renderer, pause)
   await above.solid()
   deep.beams(renderer, w, h)
   const ratio = modest ? 0.4 : 0.5
@@ -257,11 +261,12 @@ async function budget(innerWidth, innerHeight, devicePixelRatio, coarse) {
   }
   for (const [file, o] of objects) {
     if (o.isRenderTarget) {
+      if ((process.env.SHORE || process.env.CHANNEL) && file === 'deep/shadow' && indices[file] >= 3) continue
       const x = o.width,
         y = o.height,
         z = o.depth,
         t = o.texture,
-        b = t.format === T.RedFormat ? 1 : t.type === T.HalfFloatType ? 8 : 4
+        b = (t.format === T.RedFormat ? 1 : 4) * (t.type === T.HalfFloatType ? 2 : 1)
       const mip =
         t.generateMipmaps || (file === 'surface/clouds' && t.type === T.HalfFloatType && x !== y)
       const d = o.depthBuffer ? 4 : 0,
@@ -275,7 +280,7 @@ async function budget(innerWidth, innerHeight, devicePixelRatio, coarse) {
         [
           x + 'x' + y + (z > 1 ? 'x' + z : ''),
           count > 1 ? count + '×' : '',
-          b === 8 ? 'RGBA16F' : b === 1 ? 'R8' : 'RGBA8',
+          b === 2 ? 'R16F' : b === 8 ? 'RGBA16F' : b === 1 ? 'R8' : 'RGBA8',
           mip ? 'mip' : '',
           d ? (o.stencilBuffer ? 'D24S8' : 'D24') : '',
           o.samples ? o.samples + 'x MSAA' : '',
@@ -296,11 +301,13 @@ async function budget(innerWidth, innerHeight, devicePixelRatio, coarse) {
 
   for (const [file, n] of groups) if (n) add(file + ' buffers', n)
   rows.sort((a, b) => b.amount - a.amount)
+  const images = rows.filter(r => r.details && r.name !== 'Canvas').reduce((a, r) => a + r.amount, 0)
+  console.log('Textures and render targets', (images / 2 ** 20).toFixed(2), 'MiB')
   const total = rows.reduce((n, v) => n + v.amount, 0)
   console.log('CSS', innerWidth, innerHeight, 'modest', modest, 'drawing buffer', w, h)
   console.log('Resource'.padEnd(50), '     Bytes Format')
   for (const r of rows) console.log(r.name.padEnd(50), String(r.amount).padStart(10), r.details)
-  console.log('After warm-up and during dive', total, (total / 2 ** 20).toFixed(2), 'MiB')
+  console.log('Including buffers and canvas', total, (total / 2 ** 20).toFixed(2), 'MiB')
   for (const prefix of [
     'reef/corals',
     'life/fish',
@@ -311,6 +318,7 @@ async function budget(innerWidth, innerHeight, devicePixelRatio, coarse) {
     'surface/waves',
   ]) {
     const entries = rows.filter((r) => r.name.startsWith(prefix))
+    if (process.env.SHORE && ['life/fish','life/whale','life/manta'].includes(prefix)) continue
     if (!entries.length || !entries.some((r) => r.details))
       throw Error('Missing assets for ' + prefix)
     console.log(
@@ -331,28 +339,4 @@ if (args.length) await budget(...args)
 else {
   await budget(1920, 1080, 1, 0)
   await budget(390, 844, 3, 1)
-}
-
-// The new reef kits are staged on disk. Show their incremental cost separately.
-for (const name of ['kit-a', 'kit-b']) {
-  const file = read('public/reef/' + name + '.glb')
-  const length = file.readUInt32LE(12),
-    g = JSON.parse(file.subarray(20, 20 + length))
-  const views = new Set()
-  let total = 0
-  for (const mesh of g.meshes)
-    for (const p of mesh.primitives) {
-      for (const a of [p.indices, ...Object.values(p.attributes)])
-        if (a !== undefined) views.add(g.accessors[a].bufferView)
-    }
-  for (const i of views) total += g.bufferViews[i].byteLength
-  console.log(name, 'decoded vertex/index bytes', total)
-  g.images.forEach(({ bufferView }, i) => {
-    const view = g.bufferViews[bufferView]
-    const [w, h] = size(file.subarray(28 + length + (view.byteOffset ?? 0)))
-    const bytes = pixels(w, h, true) * 4
-    console.log(name, 'image', i, w, h, 'RGBA8 mip', bytes)
-    total += bytes
-  })
-  console.log(name, 'additional bytes', total, (total / 2 ** 20).toFixed(2), 'MiB')
 }

@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { deepLight } from '../deep/light'
 import { ARCH, ground, placings, route, edgeAt } from '../deep/plan'
 import type { water } from '../deep/water'
+import { phoneMaps } from '../ocean/gentle'
 import { decoder } from '../ocean/unpack'
 
 // Scans of living reefs set along the long dive. Each piece comes near, mid and
@@ -91,7 +92,20 @@ export function kit(time: { value: number }, night: { value: number }, deep: Ret
       await yieldWork()
       if (disposed) return
       try {
-        files.push(await new GLTFLoader().setMeshoptDecoder(decoder).loadAsync(base + file))
+        const loader = new GLTFLoader().setMeshoptDecoder(decoder)
+        // All eight kit-a maps are 2048 square. Ask the decoder for their
+        // first mip directly so the full set needn't coexist during loading.
+        const first = file === 'kit-a.glb'
+        if (first && (coarse || Math.min(innerWidth, innerHeight) < 560)) loader.register(parser => {
+          const images = parser.textureLoader
+          if (images instanceof THREE.ImageBitmapLoader) images.setOptions({
+            resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high', premultiplyAlpha: 'none',
+          })
+          return { name: 'smallReef' }
+        })
+        const kit = await loader.loadAsync(base + file)
+        await phoneMaps(kit.scene, first ? 1024 : 512)
+        files.push(kit)
       } catch (error) { console.warn('Reef section unavailable', file, error) }
     }
     if (disposed) return

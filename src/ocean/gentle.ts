@@ -105,3 +105,28 @@ export async function rehearse(renderer: THREE.WebGLRenderer, root: THREE.Object
     finally { renderer.setRenderTarget(before); mesh.visible = seen }
   }
 }
+
+// Drop the finest mip before uploading scans. Several LODs share one image.
+// Keep normals and their separate openness channel unpremultiplied.
+export async function phoneMaps(root: THREE.Object3D, limit: number) {
+  if (typeof createImageBitmap !== 'function' ||
+      !(matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560)) return
+  const sources = new Set<THREE.Source>()
+  for (const material of materials(root)) {
+    const m = material as THREE.MeshStandardMaterial
+    if (m.map) sources.add(m.map.source)
+    if (m.normalMap) sources.add(m.normalMap.source)
+  }
+  for (const source of sources) {
+    const image = source.data as ImageBitmap
+    if (!image || Math.max(image.width, image.height) <= limit) continue
+    try {
+      const small = await createImageBitmap(image, {
+        resizeWidth: image.width >> 1, resizeHeight: image.height >> 1,
+        resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+      })
+      source.data = small
+      image.close?.()
+    } catch { /* Older WebKit can still upload the original. */ }
+  }
+}
