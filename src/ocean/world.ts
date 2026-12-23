@@ -9,8 +9,8 @@ import { route, facing, ground, WAY_FROM, meetings, met, oldEye, SEA_LEVEL } fro
 import { shadows } from '../deep/shadow'
 import { manta } from './manta'
 import * as THREE from 'three'
-import { jellies } from './jellies'
 import { shoal } from './shoal'
+import { abyss } from './abyss'
 import type { water } from '../deep/water'
 import { compile, rehearse, type Pause } from './gentle'
 import { narrow } from './look'
@@ -22,18 +22,28 @@ const relight = /* glsl */ `
 vec3 unfilm(vec3 c){c=pow(clamp(c,0.,.985),vec3(2.2));vec3 a=2.51-2.43*c,b=.03-.59*c;return (-b+sqrt(b*b+.56*a*c))/(2.*a)/.72;}
 void main(){painted();gl_FragColor.rgb=unfilm(gl_FragColor.rgb);}`
 
+const at0 = new THREE.Vector3(), look0 = new THREE.Vector3()
 export function world(time: { value: number }, wake: THREE.Vector3[], night: { value: number }, deep: ReturnType<typeof water>) {
   const camera = new THREE.PerspectiveCamera(56, 1, 0.12, 170)
   camera.rotation.order = 'YXZ'
   const scene = new THREE.Scene()
-  const bloom = jellies(time, deep.uniforms)
   const spiral = baitball(time, wake, deep.uniforms)
   scene.add(spiral.school)
   const school = shoal(time, wake, deep.uniforms), neighbours = shoal(time, wake, deep.uniforms)
   const dust = current(time, wake, deep.uniforms)
   scene.add(dust.points)
   const pod = whales(time, deep.uniforms)
-  scene.add(pod.group)
+  // The pair loop out over the drop-off beyond the arch, seen broadside through
+  // it from the ravine. They have moved on before the eye reaches the lip.
+  const waters = new THREE.Group()
+  waters.position.set(0, -4.6, 0)
+  waters.add(pod.group)
+  // The blue dark waits where the way ends, out past the wall.
+  route(0.985, at0, look0)
+  const dark = abyss(time, { at: at0, ahead: look0.sub(at0).setY(0).normalize() })
+  scene.add(dark.group)
+  let rested = 0
+  scene.add(waters)
   const visitor = turtle(time, deep.uniforms)
   scene.add(visitor.mesh)
   const ray = manta(time, deep.uniforms)
@@ -111,13 +121,12 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const view = new THREE.Vector2(), target = new THREE.Vector2()
   const presence = new Float32Array(7)
   let last = -1, lastTime = -1
-  bloom.group.position.z = -10
   // The ball turns a few metres ahead of the eye, out in the blue.
   spiral.school.position.z = 3.6
-  scene.add(bloom.group, ray.group, bed.group, pieces.group, grass.group)
+  scene.add(ray.group, bed.group, pieces.group, grass.group)
   // Reef fish all along the way: two communities take turns, each waiting at a
   // stop ahead until the eye has passed the other, so some are always in view.
-  const STOPS = [0.52, 0.575, 0.63, 0.685, 0.74, 0.795, 0.85, 0.905, 0.96]
+  const STOPS = [0.52, 0.575, 0.63, 0.685, 0.74, 0.795, 0.85]
   const relay = [school, neighbours].map((animal, k) => {
     const holder = new THREE.Group()
     holder.add(animal.group)
@@ -141,7 +150,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const shown = (d: number, stop: number) => smooth(d, stop - 0.04, stop - 0.015) * (1 - smooth(d, stop + 0.045, stop + 0.07))
   // Each animal is carried to where the long way meets it.
   const up = new THREE.Vector3(0, 1, 0), then = new THREE.Vector3()
-  for (const [name, animal] of [['spiral', spiral.school], ['ray', ray.group], ['pod', pod.group], ['bloom', bloom.group]] as const) {
+  for (const [name, animal] of [['spiral', spiral.school], ['ray', ray.group]] as const) {
     const m = meetings[name], holder = new THREE.Group()
     route((m.at[0] + m.at[1]) / 2, at, sight)
     const turn = facing(at, sight).yaw
@@ -200,6 +209,10 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         await rehearse(renderer, scene, camera, pause, () => disposed)
         pieces.group.visible = true
       })())
+    },
+    // How long the visitor has rested, 0 .. 1.
+    rest(calm: number) {
+      rested = calm
     },
     look(x: number, y: number) {
       aim.set(x, y)
@@ -279,7 +292,9 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       const seen = (name: keyof typeof meetings) => met(meetings[name], depth)
-      dust.update(seen('dust'), height)
+      const blue = smooth(depth, 0.9, 0.975)
+      dust.update(seen('dust'), height, blue)
+      dark.update(arrival(5, depth, 0.9, 0.97, 1.1, 1.2, 0), rested, height)
       bed.update(depth, camera.position, dt, aspect)
       visitor.update(aspect, arrival(1, depth, 0.51, 0.55, 0.576, 0.615, 5))
       for (const r of relay) {
@@ -297,8 +312,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       }
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
       ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))
-      pod.update(aspect, arrival(4, seen('pod'), 0.77, 0.81, 0.855, 0.92, 5))
-      bloom.update(aspect, arrival(5, seen('bloom'), 0.834, 0.968, 1.1, 1.2, 5))
+      pod.update(aspect, arrival(4, depth, 0.79, 0.825, 0.852, 0.868, 5))
       return camera.rotation.y
     },
     render(renderer: THREE.WebGLRenderer) {
@@ -311,8 +325,8 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       pieces.dispose()
       grass.dispose()
       dust.dispose()
+      dark.dispose()
       bed.dispose()
-      bloom.dispose()
       spiral.dispose()
       school.dispose()
       neighbours.dispose()

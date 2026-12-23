@@ -110,7 +110,7 @@ async function inspect(name: string) {
     if (!body.children.length) throw Error('Missing rig for ' + name)
     swim = () => animal.update(camera.aspect, 1)
     if (name === 'whale') {
-      span = 8.6
+      span = 13.5
       distance = 4
       defaultDepth = 0.925
     }

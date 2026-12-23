@@ -335,6 +335,7 @@ export function ocean(
     if (birth < 0) above.field.storm.value = 1 - 0.3 * calm
     above.prepare(sky, dt, haste * (1 - 0.6 * calm), calm)
     deep.uniforms.shift.value.set(x, z - REEF_Z)
+    marine.rest(calm)
     marine.frame(d, aspect, dt, controls.yaw.value, h, {
       x: camera.position.x - x, y: camera.position.y + SEA, z: camera.position.z - z + REEF_Z,
       pitch: camera.rotation.x, yaw: camera.rotation.y, roll: camera.rotation.z, fov: camera.fov, hold: 1 - smoothstep(d, 0.47, 0.57), zoom: controls.zoom,

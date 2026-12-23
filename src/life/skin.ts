@@ -116,11 +116,13 @@ export function skin(
     float pale=smoothstep(.095,.17,-rest.z+.041*cloud)*(1.-smoothstep(.12,.47,abs(rest.y+.18)));
     float head=smoothstep(.43,.74,-rest.y);
     float crust=smoothstep(.19,.42,rough+.18*noise(tex*184.))*head;
-    albedo=vec3(.117,.142,.159)*(.67+.71*cloud+.32*rough);
-    albedo+=.095*scars*smoothstep(.44,.65,cloud)+.27*pale;
+    // Right whales are nearly black, a little brown in good light, with a few
+    // pale scars and the odd white blaze on the belly.
+    albedo=vec3(.034,.035,.038)*(.75+.5*cloud+.25*rough);
+    albedo+=.05*scars*smoothstep(.44,.65,cloud)+.22*pale;
     albedo=mix(albedo,vec3(.76,.72,.62),crust);
     #ifdef CALF
-     albedo*=1.58;
+     albedo*=1.25;
     #endif
    #else
     float tail=smoothstep(.29,.46,-rest.z);
@@ -149,8 +151,11 @@ export function skin(
    #elif SPECIES==3
     float top=smoothstep(.05,.75,n.y);
     glow+=albedo*(wide*.52+low*.72)*(1.-top);
-    glow+=top*shade*beam*(.046*netAt(site,1.18)+.088*pow(max(0.,dot(reflection,sunIn)),6.));
-    glow+=high*(.09+.24*top)*pow(1.-facing,3.);
+    // A dark, wet skin: the light nets lie soft on the back, and the sky slides
+    // along it as a sheen.
+    glow+=top*shade*beam*(.016*netAt(site,2.2)+.05*pow(max(0.,dot(reflection,sunIn)),10.));
+    float strip=reflection.y-.55;
+    glow+=high*(.05+.12*top)*pow(1.-facing,3.)+high*.16*exp(-22.*strip*strip)*open;
    #elif SPECIES==4
     float flank=(1.-smoothstep(.045,.14,abs(rest.y)))*(1.-tail);
     float wrap=smoothstep(-.72,.86,n.y);

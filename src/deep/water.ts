@@ -17,7 +17,7 @@ const palette: Record<'wide' | 'high' | 'low' | 'beam' | 'clarity', Shade[]> = {
   high: [[0.15, 0.76, 0.96], [0.115, 0.68, 0.91], [0.055, 0.46, 0.76], [0.031, 0.305, 0.60], [0.010, 0.115, 0.31], [0.0045, 0.037, 0.130]],
   low: [[0.012, 0.16, 0.29], [0.010, 0.14, 0.27], [0.0055, 0.082, 0.19], [0.0040, 0.054, 0.145], [0.002, 0.020, 0.072], [0.0015, 0.0075, 0.032]],
   beam: [[8.0, 8.2, 6.4], [7.8, 8.1, 6.4], [6.8, 7.6, 6.2], [5.0, 6.5, 5.7], [0.95, 2.05, 2.7], [0.10, 0.34, 0.72]],
-  clarity: [[0.155, 0.054, 0.042], [0.155, 0.054, 0.042], [0.165, 0.058, 0.044], [0.175, 0.062, 0.046], [0.20, 0.078, 0.052], [0.22, 0.098, 0.068]],
+  clarity: [[0.155, 0.054, 0.042], [0.155, 0.054, 0.042], [0.165, 0.058, 0.044], [0.175, 0.062, 0.046], [0.20, 0.078, 0.052], [0.26, 0.15, 0.115]],
 }
 // How far in front of the eye the imagined window stands.
 const PANE = 0.9
@@ -163,7 +163,9 @@ export function water(time: { value: number }, depth: { value: number }, air: Re
     const n = air.night.value as number, storm = 1 - 0.78 * (air.tempest.value as number), shade = air.shadeHere.value as number
     // Far down, night and day differ less: the dark there is already most of the way.
     // Under water the colours follow how deep the eye really is.
-    const deep = uniforms.deepness.value = depth.value <= 0.5 ? depth.value : likeDepth(SEA - line.eye.value.y)
+    // Past the wall the eye drifts off into open water, and the light keeps going
+    // after the rock has gone: the last stretch of the way ends in the blue dark.
+    const deep = uniforms.deepness.value = depth.value <= 0.5 ? depth.value : Math.max(likeDepth(SEA - line.eye.value.y), 0.86 + 0.14 * THREE.MathUtils.smoothstep(depth.value, 0.9, 1))
     const gone = n * (1 - 0.16 * THREE.MathUtils.smoothstep(deep, 0.68, 0.86))
     // All the light that falls on the sea now, against a clear late morning. The
     // eye adapts, so evening is dimmer below but never lost.

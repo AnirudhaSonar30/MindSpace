@@ -35,9 +35,9 @@ export const stops = [
     y: 68,
   },
   {
-    name: 'Moon drifters',
+    name: 'The blue dark',
     depth: 1,
-    description: 'Luminous jellyfish drifting through the deep',
+    description: 'Small lights in the deep: lanternfish, sparks and a drifting colony',
     x: 24,
     y: 80,
   },

@@ -17,11 +17,11 @@ export function current(time: { value: number }, wake: THREE.Vector3[], light?: 
   }
   geometry.setAttribute('position', new THREE.BufferAttribute(data, 3))
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...light, time, wake: { value: wake }, fade: { value: 0 }, height: { value: 720 } },
+    uniforms: { ...light, time, wake: { value: wake }, fade: { value: 0 }, height: { value: 720 }, dark: { value: 0 } },
     transparent: true,
     depthWrite: false,
     vertexShader: `
- uniform float fade,time,height,night;
+ uniform float fade,time,height,night,dark;
  uniform vec3 wake[5],lamp,aimed,clarity,high,beam;
  varying vec3 hue;
  varying vec4 flake;
@@ -49,7 +49,8 @@ export function current(time: { value: number }, wake: THREE.Vector3[], light?: 
    response+=hit;
   }
  }
- float flash=night*min(1.,response)*smoothstep(.26,.8,key);
+ // At night, and always in the blue dark, what the eye stirs answers with light.
+ float flash=max(night,dark)*min(1.,response)*smoothstep(.26,.8,key);
  float blur=1.-smoothstep(.18,1.15,d);
  float px=size*height*.5*projectionMatrix[1][1]/d;
  gl_PointSize=clamp(px+blur*17.+flash*2.4,1.,32.);
@@ -79,7 +80,8 @@ export function current(time: { value: number }, wake: THREE.Vector3[], light?: 
   points.visible = !!light
   return {
     points,
-    update(depth: number, height: number) {
+    update(depth: number, height: number, dark = 0) {
+      material.uniforms.dark.value = dark
       material.uniforms.fade.value = THREE.MathUtils.smoothstep(depth, 0.61, 0.91)
       material.uniforms.height.value = height
     },
