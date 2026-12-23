@@ -318,7 +318,8 @@ export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atm
     uniforms.cloudMix.value = Math.min(1, share)
   }
   function weather(w: Weather, light: Daylight) {
-    shared.cumulus.value = w.cumulus; shared.high.value = w.high; shared.grey.value = w.grey
+    // Fair nights are mostly clear, so the stars and the moon have the sky.
+    shared.cumulus.value = w.cumulus * (1 - 0.7 * light.night * (1 - w.grey)); shared.high.value = w.high; shared.grey.value = w.grey
     shared.slab.value.set(2.3 - 1.3 * w.grey, 2.2)
     shared.key.value.copy(light.keyFrom)
     shared.drift.value.copy(drift)

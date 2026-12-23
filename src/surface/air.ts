@@ -4,13 +4,13 @@ import { cloudGLSL, clouds } from './clouds'
 import { starGLSL, stars } from '../sky/stars'
 import type { Sky } from '../sky/clock'
 import { alongArc } from '../sky/arc'
-import { picture, type Pause } from '../ocean/gentle'
+import { feed, picture, type Pause } from '../ocean/gentle'
 
 // Sky, sunlight and cloud shadow, shared by every surface material so the sea,
 // the mountains and the boats all answer to the same hour and the same weather.
 export const airGLSL = /* glsl */ `
 uniform float time,night,rain,tempest,fog,shadeHere;
-uniform sampler2D moonMap;uniform vec3 sunDirection,sunColour,skyLight,groundLight,sunAt,moonAt,sunFace,moonFace;uniform vec2 home;
+uniform sampler2D moonMap,photoA,photoB;uniform float photoMix,photoBlend,photoOwn;uniform vec2 photoSun;uniform vec3 sunDirection,sunColour,skyLight,groundLight,sunAt,moonAt,sunFace,moonFace;uniform vec2 home;
 const float PI=3.14159265;
 float hash12(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float vnoise(vec2 p){
@@ -30,10 +30,25 @@ vec3 haze(vec3 d){
   if(tempest>0.)c=mix(c,vec3(.070,.096,.126)+gap(d,max(d.y,0.))*.55,tempest);
   return c;
 }
+// Photographed skies, one for each part of the day, turned so that each one's
+// sun stands where ours does. Two are seen at once while the hours pass.
+vec2 photoAt(vec3 d,float turn){
+  return vec2(atan(d.x,-d.z)/(2.*PI)-atan(sunAt.x,-sunAt.z)/(2.*PI)+turn,asin(clamp(max(d.y,.002),0.,1.))/(.5*PI));
+}
+vec3 photo(vec3 d,float lod){
+  vec3 a=textureLod(photoA,photoAt(d,photoSun.x),lod).rgb,b=textureLod(photoB,photoAt(d,photoSun.y),lod).rgb;
+  return pow(mix(a,b,photoBlend),vec3(2.2));
+}
 vec3 skyColour(vec3 d,float lod){
   vec3 c=clearSky(d);
+  if(photoMix>0.){
+    // Brought to the brightness of our own sky, measured well away from the sun.
+    vec3 ref=normalize(vec3(-sunAt.x,.62,-sunAt.z));
+    float scale=dot(clearSky(ref),vec3(.2,.7,.1))/max(dot(photo(ref,6.),vec3(.2,.7,.1)),1e-4);
+    c=mix(c,photo(d,lod)*scale,photoMix);
+  }
   float away=length(cross(d,sunAt));
-  if(dot(d,sunAt)>0.)c+=sunFace*smoothstep(.0082+lod*.003,.0070,away)*sqrt(max(.2,1.-pow(away/.0086,2.)));
+  if(dot(d,sunAt)>0.)c+=(1.-photoOwn*photoMix)*sunFace*smoothstep(.0082+lod*.003,.0070,away)*sqrt(max(.2,1.-pow(away/.0086,2.)));
   if(starlight>0.){
     c+=milkyWay(d,lod);
     if(lod>0.)c+=sparse(d);
@@ -48,7 +63,7 @@ vec3 skyColour(vec3 d,float lod){
       c=mix(c,moonFace*(.10+2.3*ground),smoothstep(.0118+lod*.004,.0112-min(lod,1.)*.001,off));
     }
   }
-  vec4 k=cloudsAt(d,lod);
+  vec4 k=cloudsAt(d,lod)*(1.-photoMix);
   if(tempest>0.){
     float lat=asin(clamp(d.y,0.,1.)),l=dot(k.rgb,vec3(.25,.6,.15));l=l/(1.+l);
     vec3 heavy=vec3(.082,.112,.148)*(.30+1.2*l)*(.75+.5*lat)+gap(d,lat)*(.30+.95*smoothstep(.2,.8,l));
@@ -57,7 +72,7 @@ vec3 skyColour(vec3 d,float lod){
   return c*(1.-k.a)+k.rgb;
 }
 // 1 in sunshine, 0 beneath a cloud. The visitor's own water is spared the small clouds.
-float sunshine(vec2 p){return mix(cloudOpen(p),shadeHere,exp(-dot(p-home,p-home)/360000.));}
+float sunshine(vec2 p){return mix(mix(cloudOpen(p),shadeHere,exp(-dot(p-home,p-home)/360000.)),1.,.75*photoMix);}
 vec3 ambient(vec3 n){return mix(groundLight,skyLight,n.y*.5+.5);}
 vec3 throughAir(vec3 c,vec3 d,float distance){return mix(c,haze(d),1.-exp(-distance*fog));}
 `
@@ -65,11 +80,24 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
   const dome_ = atmosphere(renderer), vapour = clouds(renderer, dome_, modest), light = daylight()
   const heaven = stars(renderer, { glsl: cloudGLSL + 'float hidden(vec3 d){return cloudsAt(d,1.).a;}', uniforms: vapour.uniforms })
   const moonMap = new THREE.Texture(), moonReady = picture(import.meta.env.BASE_URL + 'sky/moon.webp', { anisotropy: 1 }, moonMap)
+  // Real skies, photographed (Poly Haven, CC0). \`at\`: the height of our sun, as
+  // its sine, where each is seen alone. \`sun\`: where the photo's own sun is, across
+  // the picture. \`own\`: the photo keeps its sun; otherwise it was painted out and
+  // ours is drawn, and the clouds may drift.
+  const skies = [
+    { name: 'dusk', at: -0.07, sun: 0.5978, own: 1 },
+    { name: 'sunset', at: 0.02, sun: 0.655, own: 1 },
+    { name: 'golden', at: 0.19, sun: 0.6217, own: 1 },
+    { name: 'day', at: 0.4, sun: 0.6026, own: 0 },
+  ].map((s) => ({ ...s, map: new THREE.Texture() }))
+  const skiesReady = Promise.all(skies.map((s) => picture(import.meta.env.BASE_URL + 'sky/photo-' + s.name + (modest ? '-small' : '') + '.webp', { wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 1 }, s.map)))
+  let skiesShown = false
+  skiesReady.then(() => { skiesShown = true }, () => {})
   const v3 = () => ({ value: new THREE.Vector3(0, 1, 0) }), c3 = () => ({ value: new THREE.Color() })
   const uniforms = {
     time, night: { value: 0 }, rain: { value: 0 }, tempest: { value: 0 }, fog: { value: 0.00003 }, shadeHere: { value: 1 }, home: { value: new THREE.Vector2() },
     skyMap: dome_.skyMap, ...vapour.uniforms, ...heaven.uniforms,
-    sunDirection: v3(), sunColour: c3(), skyLight: c3(), groundLight: c3(), sunAt: v3(), moonAt: v3(), sunFace: c3(), moonFace: c3(), moonMap: { value: moonMap }, peakColour: c3(), sunWay: { value: 0 }, moonWay: { value: 0 }, moonGlow: { value: 0 },
+    sunDirection: v3(), sunColour: c3(), skyLight: c3(), groundLight: c3(), sunAt: v3(), moonAt: v3(), sunFace: c3(), moonFace: c3(), moonMap: { value: moonMap }, photoA: { value: skies[3].map }, photoB: { value: skies[3].map }, photoMix: { value: 0 }, photoBlend: { value: 0 }, photoOwn: { value: 0 }, photoSun: { value: new THREE.Vector2() }, peakColour: c3(), sunWay: { value: 0 }, moonWay: { value: 0 }, moonGlow: { value: 0 },
   }
   const material = new THREE.ShaderMaterial({
     defines: modest ? {} : { CLOUD_SHARP: 1 },
@@ -82,6 +110,20 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
   dome.renderOrder = 20
   heaven.points.renderOrder = 21
   const rotation = new THREE.Matrix4()
+  // Which two photographs, and how far from one to the next. After dark, and in
+  // grey or wet weather, the drawn sky takes over.
+  function choose(height: number, grey: number) {
+    const u = uniforms, { smoothstep } = THREE.MathUtils
+    let i = 0
+    while (i < skies.length - 2 && height > skies[i + 1].at) i++
+    const a = skies[i], b = skies[i + 1], k = smoothstep(height, a.at, b.at)
+    // The day's clouds move with the wind: about one turn of the sky in five hours.
+    const drift = (time.value * 0.0000556) % 1
+    u.photoA.value = a.map; u.photoB.value = b.map; u.photoBlend.value = k
+    u.photoSun.value.set(a.sun + (a.own ? 0 : drift), b.sun + (b.own ? 0 : drift))
+    u.photoOwn.value = THREE.MathUtils.lerp(a.own, b.own, k)
+    u.photoMix.value = skiesShown ? smoothstep(height, -0.15, -0.08) * (1 - smoothstep(grey, 0.12, 0.42)) : 0
+  }
   function tell(sky: Sky) {
     const { grey, mist, rain } = sky.weather, u = uniforms, a = dome_.uniforms
     follow(light, sky)
@@ -99,6 +141,7 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
     u.moonAt.value.copy(sky.moon)
     u.moonFace.value.copy(light.moon).multiplyScalar(3.6)
     u.shadeHere.value = 1 - 0.94 * THREE.MathUtils.smoothstep(grey, 0.3, 0.92)
+    choose(sky.sun.y, grey)
     u.fog.value = 0.000028 + 0.00012 * rain + 0.00005 * mist * mist
     a.sun.value.copy(sky.sun); a.moon.value.copy(sky.moon)
     a.sunPower.value = light.power; a.moonPower.value.copy(light.moon).multiplyScalar(1.8)
@@ -113,6 +156,8 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
     async prepare(pause: Pause, share?: number) {
       await Promise.all([dome_.precompile(renderer), vapour.precompile(renderer)])
       await vapour.prepare(pause, share)
+      await skiesReady.catch(() => {})
+      for (const s of skies) await feed(renderer, s.map, pause)
     },
     tell,
     // The same moment, complete: every tile of the sky painted.
@@ -125,6 +170,6 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
       rotation.extractRotation(camera.matrixWorld)
       material.uniforms.unproject.value.copy(rotation).multiply(camera.projectionMatrixInverse)
     },
-    dispose() { moonMap.dispose(); dome_.dispose(); vapour.dispose(); heaven.dispose(); material.dispose(); dome.geometry.dispose() },
+    dispose() { for (const s of skies) s.map.dispose(); moonMap.dispose(); dome_.dispose(); vapour.dispose(); heaven.dispose(); material.dispose(); dome.geometry.dispose() },
   }
 }
