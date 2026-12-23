@@ -510,3 +510,22 @@ main[data-drifting='true'] > .supportLinks {
 @media (max-width: 350px) {
   .supportLinks :is(button, a) { font-size: 11px; }
 }
+
+.routes .slowSwell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+  border-top: 1px solid #e2eeff42;
+  font-size: 18px;
+}
+.slowSwell select {
+  color-scheme: dark;
+  color: inherit;
+  background: #071e31;
+  border: 1px solid #e2eeff42;
+  border-radius: 6px;
+  padding: 0 12px;
+  min-height: 44px;
+  font: inherit;
+}

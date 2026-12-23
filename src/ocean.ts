@@ -1,3 +1,4 @@
+import type { SlowSwell } from './surface/waves'
 import * as THREE from 'three'
 import { surface } from './surface/surface'
 import { water } from './deep/water'
@@ -193,17 +194,25 @@ export function ocean(
     onDepth(depth.value)
     onBirth?.(-1, held)
   }
-  function aimCamera() {
+  let rhythm: SlowSwell = 'off'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  function aimCamera(dt: number) {
     const aspect = resolution.x / resolution.y, tall = 1 - smoothstep(aspect, 0.6, 1.35)
     const way = descent(depth.value), fly = controls.flight.value
     const settle = (1 - smoothstep(since, 0.4, 9)) ** 2
     camera.fov = narrow(THREE.MathUtils.lerp(46 + 13 * tall, 56, way.wide) + zoom, controls.zoom)
     const x = controls.offset.x + 0.5 * gaze.x + 0.16 * Math.sin(0.21 * time.value)
     const z = -controls.offset.y - depth.value * 7.7
-    const swellHeight = above.field.height(x, z)
+    const surfaceShare = birth < 0 ? (1 - fly) * (1 - smoothstep(depth.value, 0.02, 0.26)) : 0
+    const strength = surfaceShare * (reduced.matches ? 0.35 : 1) * (1 - 0.5 * calm)
+    const level = above.field.rhythm(rhythm, dt, x, z, strength)
+    // Keep the water's full crest out of the camera path.
+    const bob = reduced.matches ? 1 - surfaceShare * above.field.rhythmBlend : 1
+    const swellHeight = above.field.height(x, z, true) * bob
+    const lift = reduced.matches ? 0 : 0.03 * level
     const standing = way.y + 1.1 * settle
     const flying = 2.1 * Math.exp(controls.altitude * 1.45)
-    camera.position.set(x, standing * (1 - fly) + flying * fly + swellHeight * (0.82 - 0.4 * Math.min(1, fly * controls.altitude)) * (1 - smoothstep(depth.value, 0.45, 0.56)), z)
+    camera.position.set(x, lift + standing * (1 - fly) + flying * fly + swellHeight * (0.82 - 0.4 * Math.min(1, fly * controls.altitude)) * (1 - smoothstep(depth.value, 0.45, 0.56)), z)
     const perScreen = 2 * Math.tan((camera.fov * Math.PI) / 360)
     const home = 0.1 + 0.012 * tall + 0.05 * settle
     camera.rotation.set(
@@ -256,7 +265,7 @@ export function ocean(
     gaze.lerp(aim, 1 - Math.exp(-dt * 1.6))
     const dry = depth.value < 0.575
     if (dry) {
-      aimCamera()
+      aimCamera(dt)
       if (now) {
         camera.position.x += now.x
         camera.position.y += now.y
@@ -514,6 +523,7 @@ export function ocean(
     rain(value: boolean) { hours.rain(value || null); if (paused) still() },
     light(night: boolean) { if (dark !== night) { dark = night; hours.choose(night, paused) } if (paused) still() },
     suspend(value: boolean) { suspended = value; sync() },
+    slowSwell(value: SlowSwell) { rhythm = value },
     settle(value: boolean) { settling = value },
     pause(value: boolean) {
       if (paused === value) return

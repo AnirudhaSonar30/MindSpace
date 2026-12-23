@@ -1,4 +1,4 @@
-import { compile, type Pause } from '../ocean/gentle'
+import { compile, type Pause } from '../ocean/gentle.ts'
 import * as THREE from 'three'
 
 // Long swell is a short list of travelling waves. The same numbers run on the
@@ -10,6 +10,38 @@ const swell = [
   const k = (2 * Math.PI) / length
   return { x: Math.sin(turn) * k, z: Math.cos(turn) * k, a: 0.0027 * length * (0.78 + 0.22 * Math.sin(i * 2.4)), w: Math.sqrt(G * k), p: i * 2.399 }
 })
+export type SlowSwell = 'off' | '4·6' | '4·4·4·4' | '4·7·8'
+const rhythms = { '4·6': [0, 6, 0], '4·4·4·4': [4, 4, 4], '4·7·8': [7, 8, 0] }
+
+// Crossfade the longest wave through its ordinary motion when changing pace.
+// Blend sine and cosine coefficients so crossing a phase wrap never snaps.
+function slowSwell() {
+  const main = swell[0]
+  let mode: SlowSwell = 'off', elapsed = 0, fade = 0, level = 0
+  return {
+    get blend() { return THREE.MathUtils.smoothstep(fade, 0, 1) },
+    get level() { return level },
+    amplitude: main.a, phase: 0,
+    update(choice: SlowSwell, dt: number, natural: number, x: number, z: number, strength: number) {
+      if (!fade && choice !== mode) { mode = choice; elapsed = 0 }
+      fade = THREE.MathUtils.clamp(fade + (mode === choice && mode !== 'off' ? dt : -dt) / 2, 0, 1)
+      if (!fade || mode === 'off') { level = 0; return }
+      const [hold, fall, rest] = rhythms[mode]
+      elapsed = (elapsed + dt) % (4 + hold + fall + rest)
+      const arc = THREE.MathUtils.smoothstep(elapsed, 0, 4) + THREE.MathUtils.smoothstep(elapsed, 4 + hold, 4 + hold + fall)
+      const angle = -Math.PI * (.5 + arc)
+      const mix = this.blend * strength
+      level = mix * (.5 + .5 * Math.sin(angle))
+      const target = angle - main.x * x - main.z * z
+      const a = THREE.MathUtils.lerp(Math.cos(natural), Math.cos(target), mix)
+      const b = THREE.MathUtils.lerp(Math.sin(natural), Math.sin(target), mix)
+      this.phase = Math.atan2(b, a)
+      this.amplitude = main.a * Math.hypot(a, b)
+    },
+    get active() { return fade > 0 },
+  }
+}
+
 export const swellGLSL = /* glsl */ `
 uniform vec4 swell[10];uniform vec2 swellPhase[10];
 // height, slope x, slope z, and the slope variance lost to filtering
@@ -150,24 +182,32 @@ export function waves(time: { value: number }, pause: Pause) {
   }
   // Raised while the mountains rise; 1 is ordinary weather.
   const storm = { value: 1 }
-  const phase = (s: (typeof swell)[number]) => (s.p - s.w * time.value) % (2 * Math.PI)
+  const slow = slowSwell()
+  const natural = (s: (typeof swell)[number]) => (s.p - s.w * time.value) % (2 * Math.PI)
+  const phase = (s: (typeof swell)[number]) => slow.active && s === swell[0] ? slow.phase : natural(s)
+  const amplitude = (s: (typeof swell)[number]) => slow.active && s === swell[0] ? slow.amplitude : s.a
   return {
+    get rhythmBlend() { return slow.blend },
+    rhythm(choice: SlowSwell, dt: number, x: number, z: number, strength: number) {
+      slow.update(choice, dt, natural(swell[0]), x, z, strength)
+      return slow.level
+    },
     precompile(renderer: THREE.WebGLRenderer) {
       return Promise.all([evolve, pass, finish].map(material => compile(renderer, new THREE.Mesh(quad.geometry, material), camera)))
     },
     ready, uniforms, storm,
-    height(x: number, z: number) {
+    height(x: number, z: number, ordinary = false) {
       let y = 0
-      for (const s of swell) { const p = s.x * x + s.z * z + phase(s); y += s.a * (Math.sin(p) - 0.16 * Math.cos(2 * p)) }
+      for (const s of swell) { const p = s.x * x + s.z * z + (ordinary ? natural(s) : phase(s)); y += (ordinary ? s.a : amplitude(s)) * (Math.sin(p) - 0.16 * Math.cos(2 * p)) }
       return y * storm.value
     },
     slope(x: number, z: number, out: THREE.Vector3) {
       let a = 0, b = 0
-      for (const s of swell) { const p = s.x * x + s.z * z + phase(s), c = s.a * (Math.cos(p) + 0.32 * Math.sin(2 * p)); a += c * s.x; b += c * s.z }
+      for (const s of swell) { const p = s.x * x + s.z * z + phase(s), c = amplitude(s) * (Math.cos(p) + 0.32 * Math.sin(2 * p)); a += c * s.x; b += c * s.z }
       return out.set(-a * storm.value, 1, -b * storm.value)
     },
     draw(renderer: THREE.WebGLRenderer) {
-      swell.forEach((s, i) => { uniforms.swellPhase.value[i].set(phase(s), 0); uniforms.swell.value[i].z = s.a * storm.value })
+      swell.forEach((s, i) => { uniforms.swellPhase.value[i].set(phase(s), 0); uniforms.swell.value[i].z = amplitude(s) * storm.value })
       let from = 0
       quad.material = evolve
       renderer.setRenderTarget(ping[0]); renderer.render(scene, camera)

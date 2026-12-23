@@ -1,4 +1,5 @@
 // Run with Node 22.13+ using node --experimental-strip-types tests/motion.mjs
+import { waves } from '../src/surface/waves.ts'
 import { Vector2, Vector3 } from 'three'
 import { disturbance } from '../src/ocean/disturbance.ts'
 import { passage } from '../src/ocean/passage.ts'
@@ -82,3 +83,36 @@ clock.value += 5
 rings.update()
 assert.equal(rings.strength.value, 0)
 console.log('Water contact and world-space ripple lifetime passed')
+
+// Drive the scene's actual wave field, including the CPU height used by boats.
+{
+  const time = { value: 0 }
+  const sea = waves(time, async () => {})
+  await sea.ready
+  const x = 5, z = -3
+  for (const fps of [30, 60, 120]) {
+    for (const [choice, hold, fall, period] of [['4·6', 0, 6, 10], ['4·4·4·4', 4, 4, 16], ['4·7·8', 7, 8, 19]]) {
+      const cycle = []
+      for (let i = 1; i <= 3 * period * fps; i++) {
+        time.value += 1 / fps
+        const level = sea.rhythm(choice, 1 / fps, x, z, 1)
+        const t = (i % (period * fps)) / fps
+        if (t >= 4 && t <= 4 + hold) assert(Math.abs(level - 1) < 1e-9)
+        if (!t || t >= 4 + hold + fall) assert(level < 1e-9)
+        if (t === 2 || t === 4 + hold + fall / 2) assert(Math.abs(level - 0.5) < 1e-9)
+        if (i > 2 * period * fps) assert(Math.abs(level - cycle[i - period * fps - 1]) < 1e-9)
+        cycle.push(level)
+        if (t === 3) {
+          const y = sea.height(x, z)
+          assert.equal(sea.rhythm(choice, 0, x, z, 1), level)
+          assert.equal(sea.height(x, z), y)
+          assert.notEqual(y, sea.height(x, z, true))
+        }
+      }
+      for (let i = 0; i < 3 * fps; i++) sea.rhythm('off', 1 / fps, x, z, 1)
+      assert.equal(sea.height(x, z), sea.height(x, z, true))
+    }
+  }
+  sea.dispose()
+}
+console.log('Slow swell periods, holds, pause and return to ordinary waves passed')

@@ -1,3 +1,4 @@
+import type { SlowSwell } from './surface/waves'
 import { Letter } from './Letter'
 import { lines, years, PACE } from './ocean/genesis'
 import { ages } from './Ages'
@@ -51,6 +52,7 @@ function openingSeen(action: 'read' | 'remember' | 'forget') {
 export function Sanctuary() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof ocean>>()
+  const [swell, setSwell] = useState<SlowSwell>('off')
   const [paused, pause] = useState(motion.matches)
   const [writing, write] = useState(false)
   // The optional help path. Nothing chosen here is stored or sent.
@@ -375,6 +377,7 @@ export function Sanctuary() {
     }
   }, [forming])
   // In stillness the weather settles by itself, slowly, and eases back after.
+  useEffect(() => scene.current?.slowSwell(swell), [swell, ready])
   useEffect(() => scene.current?.settle(resting), [resting, ready])
   useEffect(() => {
     hold.current = drifting && frozen
@@ -719,6 +722,15 @@ export function Sanctuary() {
                 </button>
               )}
 
+              <label className="slowSwell">
+                Slow swell
+                <select value={swell} onChange={(event) => setSwell(event.target.value as SlowSwell)}>
+                  <option value="off">Off</option>
+                  <option>4·6</option>
+                  <option>4·4·4·4</option>
+                  <option>4·7·8</option>
+                </select>
+              </label>
               {!motion.matches && (
                 <button
                   onClick={() => {
