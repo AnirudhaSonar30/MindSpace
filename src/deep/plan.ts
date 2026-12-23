@@ -213,7 +213,7 @@ export const PAGE_SCREENS = 12
 export type Meeting = { at: [number, number]; was: [number, number] }
 export const meetings = {
   school: { at: [0.5, 0.76], was: [0.56, 0.79] },
-  spiral: { at: [0.655, 0.73], was: [0.57, 0.769] },
+  spiral: { at: [0.885, 0.965], was: [0.57, 0.769] },
   ray: { at: [0.73, 0.8], was: [0.616, 0.747] },
   pod: { at: [0.88, 0.99], was: [0.77, 0.92] },
   bloom: { at: [0.92, 1.0], was: [0.834, 0.968] },

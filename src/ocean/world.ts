@@ -5,7 +5,7 @@ import { current } from './current'
 import { reef } from '../reef/reef'
 import { kit } from '../reef/kit'
 import { seagrass } from '../reef/seagrass'
-import { route, facing, WAY_FROM, meetings, met, oldEye, SEA_LEVEL } from '../deep/plan'
+import { route, facing, ground, WAY_FROM, meetings, met, oldEye, SEA_LEVEL } from '../deep/plan'
 import { shadows } from '../deep/shadow'
 import { manta } from './manta'
 import * as THREE from 'three'
@@ -29,7 +29,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const bloom = jellies(time, deep.uniforms)
   const spiral = baitball(time, wake, deep.uniforms)
   scene.add(spiral.school)
-  const school = shoal(time, wake, deep.uniforms)
+  const school = shoal(time, wake, deep.uniforms), neighbours = shoal(time, wake, deep.uniforms)
   const dust = current(time, wake, deep.uniforms)
   scene.add(dust.points)
   const pod = whales(time, deep.uniforms)
@@ -112,12 +112,36 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const presence = new Float32Array(7)
   let last = -1, lastTime = -1
   bloom.group.position.z = -10
-  spiral.school.position.z = -3
-  school.group.position.set(0, -0.7, -3)
-  scene.add(bloom.group, school.group, ray.group, bed.group, pieces.group, grass.group)
+  // The ball turns a few metres ahead of the eye, out in the blue.
+  spiral.school.position.z = 3.6
+  scene.add(bloom.group, ray.group, bed.group, pieces.group, grass.group)
+  // Reef fish all along the way: two communities take turns, each waiting at a
+  // stop ahead until the eye has passed the other, so some are always in view.
+  const STOPS = [0.52, 0.575, 0.63, 0.685, 0.74, 0.795, 0.85, 0.905, 0.96]
+  const relay = [school, neighbours].map((animal, k) => {
+    const holder = new THREE.Group()
+    holder.add(animal.group)
+    scene.add(holder)
+    return { animal, holder, stops: STOPS.filter((_, i) => i % 2 === k), stop: -1 }
+  })
+  function settle(r: (typeof relay)[number], stop: number) {
+    r.stop = stop
+    route(stop, at, sight)
+    const turn = facing(at, sight).yaw, c = Math.cos(turn), s = Math.sin(turn)
+    r.holder.position.copy(at)
+    r.holder.rotation.y = turn
+    // Down the wall the eye sinks as it goes: meet them at the height it will pass.
+    r.holder.position.y = Math.min(at.y, route(stop + 0.035, at, sight).y)
+    // Keep the lowest of them clear of the sand under where they gather.
+    let low = Infinity
+    const h = r.holder.position
+    for (const [x, z] of [[-1.3, -5.4], [1.6, -5.4], [-1.3, -9.3], [1.6, -9.3], [0.2, -7.4]]) low = Math.min(low, h.y - ground(h.x + x * c + z * s, h.z - x * s + z * c))
+    r.animal.group.position.set(0, THREE.MathUtils.clamp(2.35 - low, -0.7, 0.9), -3)
+  }
+  const shown = (d: number, stop: number) => smooth(d, stop - 0.04, stop - 0.015) * (1 - smooth(d, stop + 0.045, stop + 0.07))
   // Each animal is carried to where the long way meets it.
   const up = new THREE.Vector3(0, 1, 0), then = new THREE.Vector3()
-  for (const [name, animal] of [['school', school.group], ['spiral', spiral.school], ['ray', ray.group], ['pod', pod.group], ['bloom', bloom.group]] as const) {
+  for (const [name, animal] of [['spiral', spiral.school], ['ray', ray.group], ['pod', pod.group], ['bloom', bloom.group]] as const) {
     const m = meetings[name], holder = new THREE.Group()
     route((m.at[0] + m.at[1]) / 2, at, sight)
     const turn = facing(at, sight).yaw
@@ -164,7 +188,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         if (disposed) return
         await visitor.prepare(renderer, camera)
         await pieces.load(yieldWork, pause)
-        for (const animal of [school, spiral, ray, pod]) {
+        for (const animal of [school, neighbours, spiral, ray, pod]) {
           await yieldWork()
           if (disposed) return
           await animal.prepare(renderer, camera)
@@ -258,7 +282,12 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       dust.update(seen('dust'), height)
       bed.update(depth, camera.position, dt, aspect)
       visitor.update(aspect, arrival(1, depth, 0.51, 0.55, 0.576, 0.615, 5))
-      school.update(arrival(6, seen('school'), 0.56, 0.605, 0.749, 0.79, 3))
+      for (const r of relay) {
+        let best = r.stop, most = r.stop < 0 ? 0 : shown(depth, r.stop)
+        for (const stop of r.stops) if (shown(depth, stop) > most) { best = stop; most = shown(depth, stop) }
+        if (best !== r.stop && (r.stop < 0 || shown(depth, r.stop) === 0)) settle(r, best)
+        r.animal.update(r.stop < 0 ? 0 : shown(depth, r.stop))
+      }
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
       ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))
       pod.update(aspect, arrival(4, seen('pod'), 0.77, 0.81, 0.855, 0.92, 5))
@@ -279,6 +308,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       bloom.dispose()
       spiral.dispose()
       school.dispose()
+      neighbours.dispose()
       pod.dispose()
       visitor.dispose()
       ray.dispose()
