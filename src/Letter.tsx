@@ -3,6 +3,7 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import './letter.css'
 
 type Props = MotionProps & {
+  support: React.ReactNode
   calm: boolean
   close: () => void
   stage: (n: number, rect?: DOMRect, done?: () => void) => void
@@ -15,6 +16,7 @@ type Props = MotionProps & {
 export function Letter({
   paused,
   onPause,
+  support,
   calm,
   close,
   stage,
@@ -92,6 +94,7 @@ export function Letter({
         }
       }}
     >
+      {support}
       {chapter !== 5 && (
         <div className="letterTop">
           <button onClick={close}>← Back to shore</button>

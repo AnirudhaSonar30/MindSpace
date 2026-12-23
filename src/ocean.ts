@@ -53,7 +53,8 @@ export function ocean(
   const { night } = light
   // One clock moves the sun, the moon, the stars and the weather.
   const hours = clock(1 + Math.floor(Math.random() * 1e9)), sky = hours.sky
-  const controls = lookout(canvas, () => paused)
+  let suspended = false
+  const controls = lookout(canvas, () => paused || suspended)
   const ride = passage(), wake = wakeField()
   const deep = water(time, depth, above.weather.uniforms, above.weather.light, above.field, modest)
   const optics = lens(wake, depth, night, deep.line)
@@ -435,7 +436,7 @@ export function ocean(
   function sync() {
     cancelAnimationFrame(frame)
     last = performance.now()
-    if (ready && !paused && !document.hidden) frame = requestAnimationFrame(draw)
+    if (ready && !suspended && !paused && !document.hidden) frame = requestAnimationFrame(draw)
   }
   resize()
   sync()
@@ -497,6 +498,7 @@ export function ocean(
     sky, weather: above.weather, renderer,
     rain(value: boolean) { hours.rain(value || null); if (paused) still() },
     light(night: boolean) { if (dark !== night) { dark = night; hours.choose(night, paused) } if (paused) still() },
+    suspend(value: boolean) { suspended = value; sync() },
     pause(value: boolean) {
       if (paused === value) return
       paused = value

@@ -2,7 +2,7 @@ import { Letter } from './Letter'
 import { lines, years, PACE } from './ocean/genesis'
 import { ages } from './Ages'
 import { DriftControls, MotionButton } from './DriftControls'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ocean } from './ocean'
 import { depthAtScroll, scrollAtDepth } from './deep/plan'
@@ -57,7 +57,10 @@ export function Sanctuary() {
   // Support copy is provisional until a mental-health professional reviews it.
   const [help, setHelp] = useState<null | 'notice' | 'letbe' | 'return'>(null)
   const [carry, setCarry] = useState<null | 'room' | 'need' | 'trust' | 'step' | 'nothing'>(null)
-  const helpButton = useRef<HTMLButtonElement>(null)
+  const helpButton = useRef<HTMLButtonElement | null>(null)
+  const panel = useRef<HTMLDialogElement>(null)
+  const helping = !!help
+  const interrupted = useRef(false)
   const helpHeading = useRef<HTMLHeadingElement>(null)
   const boatFromHelp = useRef(false)
   const [spoken, setSpoken] = useState<string | null>(null)
@@ -151,11 +154,44 @@ export function Sanctuary() {
     heard.current.add(key)
     void voice.current?.say(('dive-' + key) as Line, true)
   }, [sound, zone, help, writing, forming, still])
+  function beginHelp(event: React.MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation()
+    helpButton.current = event.currentTarget
+    setCarry(null)
+    setHelp('notice')
+  }
+  function endHelp() {
+    voice.current?.stop()
+    setCarry(null)
+    setHelp(null)
+    if (!helpButton.current?.isConnected)
+      helpButton.current = document.querySelector('.filmHelp, .shore .helpEntry')
+    giveFocus(helpButton)
+  }
+  const support = (
+    <div className="supportLinks">
+      <button onClick={beginHelp}>Help me through this moment</button>
+      <a className="needHelp" href="./help.html">Need help now?</a>
+    </div>
+  )
+  useLayoutEffect(() => {
+    if (!helping) return
+    const dialog = panel.current!
+    interrupted.current = true
+    scene.current?.suspend(true)
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      interrupted.current = false
+      scene.current?.suspend(false)
+    }
+  }, [helping])
   useEffect(() => {
     if (!help) return
-    giveFocus(helpHeading)
-    const line = help === 'return' ? (carry ? 'help-' + carry : 'help-return') : 'help-' + help
-    if (sound) void voice.current?.say(line as Line, true)
+    helpHeading.current?.focus({ preventScroll: true })
+    // A choice-specific clip URL would disclose the selection.
+    const line = 'help-' + help
+    if (sound && !carry) void voice.current?.say(line as Line, true)
     else voice.current?.stop()
   }, [help, carry, sound])
   useEffect(() => () => voice.current?.stop(), [])
@@ -255,7 +291,7 @@ export function Sanctuary() {
     }
     connect(false)
     const scroll = () => {
-      if (guided.current || el.parentElement?.dataset.resting === 'true') return
+      if (interrupted.current || guided.current || el.parentElement?.dataset.resting === 'true') return
       const span = document.documentElement.scrollHeight - innerHeight
       const value = span > 0 ? depthAtScroll(Math.min(1, Math.max(0, scrollY / span))) : 0
       scene.current?.seek(value)
@@ -271,10 +307,7 @@ export function Sanctuary() {
     const reduce = () => pause(motion.matches)
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setHelp((open) => {
-          if (open) giveFocus(helpButton)
-          return null
-        })
+        if (interrupted.current) return
         rest(false)
         drift(false)
         glide(false)
@@ -303,6 +336,7 @@ export function Sanctuary() {
     // A stray nudge should not end it. A deliberate push does.
     let push = 0, finger = 0
     const impatient = (e: WheelEvent | TouchEvent) => {
+      if (interrupted.current) return
       // A pinch is not a push.
       if (e instanceof WheelEvent ? e.ctrlKey : e.touches.length > 1) return
       if (e instanceof WheelEvent) push += Math.abs(e.deltaY)
@@ -426,12 +460,13 @@ export function Sanctuary() {
     let previous = performance.now(),
       frame = 0
     function advance(now: number) {
-      if (!document.hidden && !hold.current)
+      if (!interrupted.current && !document.hidden && !hold.current)
         positionDrift(seconds.current + Math.max(0, Math.min(0.25, (now - previous) / 1000)))
       previous = now
       frame = requestAnimationFrame(advance)
     }
     function cancel(event?: WheelEvent | TouchEvent) {
+      if (interrupted.current) return
       // A pinch draws the lens in; it does not end the drift.
       if (event && (event instanceof WheelEvent ? event.ctrlKey : event.touches.length > 1)) return
       hide(false)
@@ -524,6 +559,7 @@ export function Sanctuary() {
         <Mark />
         <span>MindSpace</span>
         <span aria-hidden="true" className="horizon" />
+        {!ready && support}
       </div>
       {forming && !still && (
         <div className="forming" ref={veil}>
@@ -543,6 +579,7 @@ export function Sanctuary() {
           </div>
           <span className="openingCaption">Loading. The Earth forms: fire, rain, a world of water, then the mountains.</span>
           <span ref={announce} className="openingCaption" role="status" aria-atomic="true" />
+          <button className="filmHelp" onClick={beginHelp}>Help me through this moment</button>
           <div className="ways">
             <a className="needHelp" href="./help.html">Need help now?</a>
             <button
@@ -565,13 +602,14 @@ export function Sanctuary() {
           </div>
         </div>
       )}
+      {(diving || quiet || gliding || drifting) && !forming && !writing && !atlas && support}
       <header>
         <div className="brand">
           <Mark />
           MindSpace
         </div>
         <div className="actions">
-          <a className="needHelp" href="./help.html">Need help now?</a>
+          {!diving && <a className="needHelp" href="./help.html">Need help now?</a>}
           {!still && (
             <>
               {!diving && (
@@ -623,6 +661,7 @@ export function Sanctuary() {
             <h2 id="routes-title">Explore</h2>
             <button aria-label="Close exploration menu">×</button>
           </div>
+          {support}
           {!still && (
             <>
               <button
@@ -740,22 +779,7 @@ export function Sanctuary() {
               Enter stillness
             </button>
           )}
-          <button
-            ref={helpButton}
-            className="secondary"
-            onClick={() => {
-              drift(false)
-              glide(false)
-              hide(false)
-              setMix(false)
-              if (!still) {
-                travel(0)
-                scene.current?.center()
-              }
-              setCarry(null)
-              setHelp('notice')
-            }}
-          >
+          <button className="secondary helpEntry" onClick={beginHelp}>
             Help me through this moment
           </button>
         </div>
@@ -952,8 +976,9 @@ export function Sanctuary() {
       </footer>
       {writing && scene.current && (
         <Letter
+          support={support}
           calm={paused}
-          paused={paused}
+          paused={paused || helping}
           onPause={() => pause(!paused)}
           stage={scene.current.stage}
           trace={scene.current.trace}
@@ -972,7 +997,13 @@ export function Sanctuary() {
         />
       )}
       {help && (
-        <div className="helpPath" role="region" aria-labelledby="help-title">
+        <dialog ref={panel} className="helpPath" aria-labelledby="help-title"
+          onCancel={e => { e.preventDefault(); endHelp() }}
+          onKeyDown={e => {
+            e.stopPropagation()
+            if (e.key === 'Escape') { e.preventDefault(); endHelp() }
+          }}>
+          <a className="needHelp" href="./help.html">Need help now?</a>
           {help === 'notice' && (
             <>
               <h2 id="help-title" ref={helpHeading} tabIndex={-1}>Notice</h2>
@@ -988,7 +1019,7 @@ export function Sanctuary() {
               <h2 id="help-title" ref={helpHeading} tabIndex={-1}>Let it be</h2>
               <p>If a thought keeps coming back, you can notice it is here without answering it right now.</p>
               <div className="helpChoices">
-                {!still && (
+                {!still && !writing && !forming && !atlas && !diving && !quiet && !routes.current?.open && (
                   <button
                     className="primary"
                     onClick={() => {
@@ -1027,14 +1058,10 @@ export function Sanctuary() {
                   <div className="helpChoices">
                     <button
                       className="primary"
-                      onClick={() => {
-                        setHelp(null)
-                        giveFocus(helpButton)
-                      }}
+                      onClick={endHelp}
                     >
                       Stay
                     </button>
-                    <a className="needHelp" href="./help.html">Need help now?</a>
                   </div>
                 </>
               )}
@@ -1042,20 +1069,17 @@ export function Sanctuary() {
           )}
           <button
             className="helpClose"
-            onClick={() => {
-              setHelp(null)
-              giveFocus(helpButton)
-            }}
+            onClick={endHelp}
           >
             Back to the ocean
           </button>
-        </div>
+        </dialog>
       )}
       {spoken && !help && (
         <p className="spoken" aria-live="polite">{spoken}</p>
       )}
       {atlas && (
-        <Chart active={zone} night={night} close={() => openAtlas(false)} select={navigate} />
+        <Chart support={support} active={zone} night={night} close={() => openAtlas(false)} select={navigate} />
       )}
     </main>
   )

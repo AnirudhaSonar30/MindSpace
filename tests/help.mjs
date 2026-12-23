@@ -20,10 +20,52 @@ await suite(async (open) => {
 
   // The help path, by keyboard alone, and Escape always closes it.
   const { page, finish } = await open()
+  const sizes = [[390, 844], [375, 667], [320, 568], [844, 390], [1280, 760]]
+  async function geometry(state, root = 'main') {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      const issues = await page.evaluate(selector => {
+        const scope = document.querySelector(selector)
+        const visible = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        const links = [...scope.querySelectorAll(selector === 'main'
+          ? ':scope > .supportLinks, .shore .helpEntry, .shore .needHelp, header .needHelp'
+          : '.supportLinks')].filter(visible)
+        const controls = [...scope.querySelectorAll(
+          '.journey, footer button, .stop, .pilot button, .transport, .letterTop button, .letterEnd button, .verse button, .atlasBody button, .chartHeading button'
+        )].filter(visible)
+        const errors = []
+        if (!links.length) errors.push('missing support')
+        for (const link of links) {
+          const a = link.getBoundingClientRect()
+          if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight)
+            errors.push('offscreen ' + link.className)
+          for (const control of controls) {
+            const b = control.getBoundingClientRect()
+            if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+              errors.push(link.className + ' overlaps ' + (control.textContent || control.ariaLabel))
+          }
+        }
+        return errors
+      }, root)
+      assert.deepEqual(issues, [], state + ' ' + width + 'x' + height + ' ' + issues.join(', '))
+    }
+  }
+  async function noDuplicates() {
+    // Short landscape windows can clamp scrollY on the 1200vh dive rail.
+    const y = await page.evaluate(() => scrollY)
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      assert.equal(await page.locator(':is(.supportLinks,.helpEntry,.needHelp,.filmHelp):not(.helpPath *):visible').count(), 0)
+      assert(await page.locator('.helpPath .needHelp').isVisible())
+    }
+    await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y)
+  }
+  await geometry('shore')
   const trigger = page.getByRole('button', { name: 'Help me through this moment' })
   await trigger.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('heading', { name: 'Notice' }).waitFor()
+  await noDuplicates()
   await page.getByRole('button', { name: 'Next' }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('heading', { name: 'Let it be' }).waitFor()
@@ -36,9 +78,76 @@ await suite(async (open) => {
   await page.keyboard.press('Escape')
   await page.locator('.helpPath').waitFor({ state: 'detached' })
   await page.waitForFunction(() => document.activeElement?.textContent === 'Help me through this moment')
+  const check = async (scope) => {
+    const entry = scope.getByRole('button', { name: 'Help me through this moment' })
+    const state = () => page.locator('main').evaluate(el => [
+      el.dataset.deep, el.dataset.gliding, el.dataset.drifting,
+      el.style.getPropertyValue('--progress'), window.scrollY,
+    ])
+    await entry.focus()
+    const before = await state()
+    await page.keyboard.press('Enter')
+    await page.getByRole('heading', { name: 'Notice' }).waitFor()
+    await noDuplicates()
+    const urgent = page.locator('.helpPath a[href="./help.html"]')
+    await urgent.focus()
+    assert(await urgent.evaluate(el => document.activeElement === el))
+    await page.keyboard.press('Escape')
+    await page.locator('.helpPath').waitFor({ state: 'detached' })
+    await page.waitForFunction(el => el === document.activeElement, await entry.elementHandle())
+    assert.deepEqual(await state(), before)
+  }
+  const menu = page.locator('.routes')
+  const floating = page.locator('main > .supportLinks')
+  await page.locator('.explore').click()
+  // Measure the menu where it rests, not while it slides in.
+  await page.evaluate(() => Promise.all(document.querySelector('.routes')
+    .getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)))
+  await geometry('Explore', '.routes')
+  await check(menu)
+  await menu.getByRole('button', { name: 'Atlas' }).click()
+  await page.locator('.chart[open]').waitFor()
+  await geometry('Atlas', '.chart')
+  await check(page.locator('.chart'))
+  await page.keyboard.press('Escape')
+  await page.locator('.shore .primary').click()
+  await page.locator('.letter[open]').waitFor()
+  await geometry('Paper Boat', '.letter')
+  await check(page.locator('.letter'))
+  await page.keyboard.press('Escape')
+  await page.locator('.explore').click()
+  await menu.getByRole('button', { name: 'Free glide' }).click()
+  await geometry('glide')
+  await check(floating)
+  await page.locator('.pilot .stop').click()
+  await page.locator('.journey').click()
+  await page.locator('main[data-deep=true]').waitFor()
+  await page.waitForFunction(() => {
+    const progress = Number(document.querySelector('main').style.getPropertyValue('--progress'))
+    return document.querySelector('.chapter')?.dataset.zone === '3' && Math.abs(progress - .6) < .002
+  }, null, { timeout: 45000 })
+  await page.waitForTimeout(1500)
+  await check(floating)
+  await geometry('underwater')
+  await page.locator('.explore').click()
+  await menu.getByRole('button', { name: 'Begin drift' }).click()
+  await page.locator('.transport').waitFor()
+  await geometry('drift')
+  await floating.locator('button').click()
+  await page.locator('.helpPath[open]').waitFor()
+  await noDuplicates()
+  await page.keyboard.press('Escape')
   // Nothing about the path is remembered.
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))
   assert(!/help|carry|nothing/i.test(stored), 'Help choices must not be stored')
   await finish()
+  const fallback = await open({ reduce: true, fallback: true })
+  const shore = fallback.page.locator('.shore .helpEntry')
+  await shore.focus()
+  await fallback.page.keyboard.press('Enter')
+  await fallback.page.locator('.helpPath[open]').waitFor()
+  await fallback.page.keyboard.press('Escape')
+  await fallback.page.waitForFunction(() => document.activeElement?.matches('.helpEntry'))
+  await fallback.finish()
   console.log('Help page without JavaScript, link during opening, keyboard path and Escape passed')
 })

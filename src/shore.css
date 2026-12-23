@@ -406,3 +406,100 @@ main:has(.helpPath) > :is(.journey, nav, .chapter) {
   text-shadow: 0 1px 14px #031626;
   pointer-events: none;
 }
+
+/* Keep support in the active layer, including native modal surfaces. */
+.supportLinks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  pointer-events: auto;
+  color: var(--milk);
+}
+.supportLinks :is(button,a), .forming .filmHelp {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font: 500 13px/1.25 DM, sans-serif;
+  color: inherit;
+}
+main > .supportLinks, .letter > .supportLinks, .loader .supportLinks {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: #06223ac9;
+  bottom: calc(var(--bottom) + 56px);
+}
+.letter > .supportLinks { top: calc(var(--margin) + 46px); bottom: auto; }
+.letter[data-part='5'] > .supportLinks { top: var(--margin); }
+/* The menu's general link margin belongs to standalone links only. */
+.routes .supportLinks {
+  flex-direction: column;
+  align-items: stretch;
+  margin-bottom: 10px;
+}
+.routes .supportLinks :is(button, a) {
+  margin: 0;
+  justify-content: flex-start;
+  border-top: 1px solid #e2eeff24;
+  min-height: 44px;
+}
+main:has(.helpPath[open]) :is(.supportLinks, .needHelp, .helpEntry, .filmHelp):not(.helpPath *) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.forming .filmHelp {
+  position: absolute;
+  pointer-events: auto;
+  top: var(--margin);
+  right: var(--edge);
+  z-index: 2;
+}
+main > dialog.helpPath[open] {
+  position: fixed;
+  inset: auto auto calc(var(--bottom) + 52px) var(--edge);
+  margin: 0;
+  color: var(--milk);
+  max-height: 78dvh;
+  overflow: auto;
+  visibility: visible;
+}
+.helpPath::backdrop { background: #02162a52; }
+.helpPath > .needHelp { display: inline-block; margin-bottom: 18px; }
+@media (max-width: 380px), (max-height: 540px) {
+  .supportLinks { gap: 0 8px; }
+  .supportLinks :is(button,a), .forming .filmHelp { font-size: 11px; }
+  .forming .filmHelp { top: calc(var(--margin) + 42px); }
+}
+main[data-drifting='true'] > .supportLinks {
+  top: var(--margin);
+  bottom: auto;
+}
+.letter[data-part='1'] > .verse {
+  padding-top: max(calc(var(--margin) + 94px), 11cqh);
+}
+@media (max-width: 780px) {
+  main[data-gliding='true'] > .supportLinks { bottom: calc(var(--bottom) + 112px); }
+}
+
+/* At these widths the journey button has its own row above the footer.
+   Allow its largest offset (60px), a 44px target and 12px clearance. */
+@media (max-width: 960px) {
+  main[data-deep='true']:not(.quiet) > .supportLinks {
+    bottom: calc(var(--bottom) + 116px);
+  }
+}
+@media (max-width: 400px) {
+  .supportLinks { gap: 0 8px; }
+  .supportLinks :is(button, a) { font-size: 12px; }
+  main > .supportLinks, .letter > .supportLinks { padding-inline: 8px; }
+}
+@media (max-width: 350px) {
+  .supportLinks :is(button, a) { font-size: 11px; }
+}

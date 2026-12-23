@@ -184,7 +184,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
       draw(zoomTo * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.01)))
       return
     }
-    if (!flying) return
+    if (!flying || paused()) return
     e.preventDefault()
     // In free glide, scrolling on carries the eye faster; scrolling back slows it.
     cruise = clamp(cruise + e.deltaY * (e.deltaMode === 1 ? 0.4 : 0.014), 0, FASTEST)

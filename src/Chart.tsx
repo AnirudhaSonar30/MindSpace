@@ -39,11 +39,13 @@ function contours() {
 }
 let rings: string[] | undefined
 export function Chart({
+  support,
   active,
   night,
   close,
   select,
 }: {
+  support: React.ReactNode
   active: number
   night: boolean
   close: () => void
@@ -68,6 +70,7 @@ export function Chart({
           ×
         </button>
       </div>
+      {support}
       <div className="atlasBody">
         <div className="chartPlot">
           <svg viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
