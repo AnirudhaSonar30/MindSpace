@@ -122,7 +122,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
     const holder = new THREE.Group()
     holder.add(animal.group)
     scene.add(holder)
-    return { animal, holder, stops: STOPS.filter((_, i) => i % 2 === k), stop: -1 }
+    return { animal, holder, stops: STOPS.filter((_, i) => i % 2 === k), stop: -1, fade: 0 }
   })
   function settle(r: (typeof relay)[number], stop: number) {
     r.stop = stop
@@ -285,8 +285,15 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       for (const r of relay) {
         let best = r.stop, most = r.stop < 0 ? 0 : shown(depth, r.stop)
         for (const stop of r.stops) if (shown(depth, stop) > most) { best = stop; most = shown(depth, stop) }
-        if (best !== r.stop && (r.stop < 0 || shown(depth, r.stop) === 0)) settle(r, best)
-        r.animal.update(r.stop < 0 ? 0 : shown(depth, r.stop))
+        // A shoal is either there or gone: it comes and goes over about a second,
+        // never left half-dissolved for someone who stops between two meetings.
+        const want = r.stop >= 0 && shown(depth, r.stop) >= 0.5 ? 1 : 0
+        if (!still) r.fade = fixed ? want : r.fade + THREE.MathUtils.clamp(want - r.fade, -dt / 1.1, dt / 1.1)
+        if (best !== r.stop && (r.stop < 0 || (shown(depth, r.stop) < 0.5 && r.fade === 0))) {
+          settle(r, best)
+          if (fixed) r.fade = shown(depth, best) >= 0.5 ? 1 : 0
+        }
+        r.animal.update(smooth(r.fade, 0, 1))
       }
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
       ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))

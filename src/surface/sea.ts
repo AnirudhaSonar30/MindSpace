@@ -20,29 +20,40 @@ vec3 rippled(vec2 p){
 export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeof waves>, mirror: THREE.Texture, detail: number) {
   const rings = Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, -99, 0))
   let cursor = 0, last = -99
+  const direction = new THREE.Vector3()
+  // Exponential row scale, exponent, rear margin and half diagonal of the frustum.
+  const grid = new THREE.Vector4()
   const uniforms = {
-    ...air, ...field.uniforms, deepView: { value: null as THREE.Texture | null }, glass: { value: 0 }, rings: { value: rings }, ringing: { value: 0 }, mirror: { value: mirror },
+    grid: { value: grid }, flight: { value: 0 },
+    ...air, ...field.uniforms, deepView: { value: null as THREE.Texture | null }, glass: { value: 0 }, calm: { value: 0 }, rings: { value: rings }, ringing: { value: 0 }, mirror: { value: mirror },
     eye: { value: new THREE.Vector3() }, facing: { value: new THREE.Vector2(0, -1) }, spread: { value: 1 }, resolution: { value: new THREE.Vector2(1, 1) },
   }
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms,
     vertexShader: airGLSL + swellGLSL + ringGLSL + `
-      uniform vec3 eye;uniform vec2 facing;uniform float spread;uniform sampler2D move0,move1;uniform vec3 bands;
+      uniform vec3 eye;uniform vec4 grid;uniform float flight;uniform vec2 facing;uniform float spread;uniform sampler2D move0,move1;uniform vec3 bands;uniform float calm;
       varying vec2 rest;varying vec3 world;
       void main(){
         // Rows grow with distance. One grid covers a boat's wake and the horizon.
-        float z=.05*(exp(12.6*uv.y)-1.)+uv.y*1.6-.6;
+        float z=grid.x*(exp(grid.y*uv.y)-1.)+uv.y*1.6-grid.z;
         vec2 side=vec2(-facing.y,facing.x);
-        rest=eye.xz+facing*z+side*position.x*(spread*(abs(z)+.7)+.6);
-        float spacing=max(z*12.6/${(1.5 * detail).toFixed(1)},.02);
-        vec4 w=groundswell(rest,spacing*1.4);
-        float lod=log2(max(1.,spacing*256./bands.x)),lod1=log2(max(1.,spacing*256./bands.y));
-        vec3 m=textureLod(move0,rest/bands.x,lod).xyz+textureLod(move1,rest/bands.y,lod1).xyz*(1.-smoothstep(8.,30.,z));
-        world=vec3(rest.x,w.x+rippled(rest).x,rest.y)+m;
+        float width=spread*(abs(z)+.7)+.6;
+        if(flight>0.)width=mix(width,grid.w*length(vec2(z,eye.y)),flight);
+        rest=eye.xz+facing*z+side*position.x*width;
+        world=vec3(rest.x,0.,rest.y);
+        // Once displacement is subpixel, the fragment normals carry the swell.
+        if(flight<1.){
+          float spacing=max(z*12.6/${(1.5 * detail).toFixed(1)},.02);
+          vec4 w=groundswell(rest,spacing*1.4);
+          float lod=log2(max(1.,spacing*256./bands.x)),lod1=log2(max(1.,spacing*256./bands.y));
+          vec3 m=textureLod(move0,rest/bands.x,lod).xyz+textureLod(move1,rest/bands.y,lod1).xyz*(1.-smoothstep(8.,30.,z));
+          m*=1.-.45*calm;
+          world+=(vec3(0.,w.x+rippled(rest).x,0.)+m)*(1.-flight);
+        }
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader: airGLSL + swellGLSL + ringGLSL + `
-      uniform sampler2D move0,move1,slope0,slope1,slope2,mirror,deepView;uniform vec3 bands;uniform vec2 resolution;uniform float glass;
+      uniform sampler2D move0,move1,slope0,slope1,slope2,mirror,deepView;uniform vec3 bands;uniform vec2 resolution;uniform float glass,flight,calm;
       varying vec2 rest;varying vec3 world;
       vec2 drops(vec2 p,float t){
         vec2 id=floor(p),o=vec2(0.);
@@ -53,6 +64,8 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
       void main(){
         vec3 toEye=cameraPosition-world;float dist=length(toEye);vec3 v=toEye/dist;
         vec2 fw=max(abs(dFdx(rest)),abs(dFdy(rest)));float footprint=max(fw.x,fw.y);
+        // Filter by the longer pixel axis, including foreshortening at grazing angles.
+        if(flight>0.)footprint=mix(footprint,max(length(dFdx(rest)),length(dFdy(rest))),flight);
         vec4 g=groundswell(rest,footprint);
         vec4 a=texture2D(slope0,rest/bands.x),b=texture2D(slope1,rest/bands.y),c=texture2D(slope2,rest/bands.z);
         // Seen from high up, a rotated second reading hides the repeat of the large waves.
@@ -60,14 +73,27 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         if(aloft>0.)a.xy=mix(a.xy,texture2D(slope0,mat2(.6,.8,-.8,.6)*rest/(bands.x*1.73)).xy,aloft)*(1.+.35*aloft);
         // Break the repeat of the smaller tiles with a rotated second reading.
         b.xy=mix(b.xy,texture2D(slope1,mat2(.8,.6,-.6,.8)*rest/(bands.y*1.37)).xy,.42)*1.12;
+        // A long stillness lets the wind drop: the big waves ease and the small ones go glassy.
+        float hush=1.-.5*calm;a.xy*=hush;a.z*=hush*hush;
         // Cat's paws: wind touches the surface unevenly, leaving smoother lanes.
         float gust=.50+.95*vnoise(rest/vec2(170.,61.)+vec2(time*.013,time*.034));
         gust*=.80+.40*vnoise(rest/vec2(23.,11.)+time*.05);
+        gust*=1.-.85*calm;
+        // Fade each FFT octave before the longest waves in it alias. Its
+        // mean square slope becomes unresolved roughness rather than vanishing.
+        vec3 total=vec3(${bandSlopes.map((s) => (s * s).toFixed(5)).join(',')});
+        vec3 keep=vec3(1.);
+        if(flight>0.){
+          keep-=flight*smoothstep(vec3(.045),vec3(.28),footprint/vec3(9.5,1.9,.36));
+          a.xyz=mix(vec3(0.,0.,total.x),a.xyz,keep.x);
+          b.xyz=mix(vec3(0.,0.,total.y),b.xyz,keep.y);
+          c.xyz=mix(vec3(0.,0.,total.z),c.xyz,keep.z);
+          gust=mix(gust,1.,flight*smoothstep(2.,12.,footprint));
+        }
         vec2 slope=g.yz+a.xy+(b.xy+c.xy)*gust;
         vec3 ring=rippled(rest);slope+=ring.yz;
         if(rain>.01&&dist<26.){slope+=rain*.5*(drops(rest*3.1,time*1.3)+drops(rest*4.7+9.,time*1.6))*(1.-smoothstep(9.,26.,dist));}
         // Whatever a pixel is too large to show becomes roughness instead of sparkle noise.
-        vec3 total=vec3(${bandSlopes.map((s) => (s * s).toFixed(5)).join(',')});
         float lost=g.w+max(0.,a.z-dot(a.xy,a.xy))+(max(0.,b.z-dot(b.xy,b.xy))+max(0.,c.z-dot(c.xy,c.xy)))*gust*gust;
         float s2=clamp(lost,.00035,.09);
         vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
@@ -94,7 +120,11 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         // Light that enters a wave, scatters, and leaves through its thin crest.
         float sunDown=max(sunDirection.y,0.);
         vec3 inside=(sunColour*sunDown*shine+skyLight*.85)/PI;
-        float crest=g.x+a.x*0.+textureLod(move0,rest/bands.x,0.).y+.6*textureLod(move1,rest/bands.y,0.).y;
+        float crest=g.x;
+        if(flight>0.){
+          if(keep.x>0.)crest+=keep.x*textureLod(move0,rest/bands.x,flight*log2(max(1.,footprint*256./bands.x))).y;
+          if(keep.y>0.)crest+=.6*keep.y*textureLod(move1,rest/bands.y,flight*log2(max(1.,footprint*256./bands.y))).y;
+        }else crest+=textureLod(move0,rest/bands.x,0.).y+.6*textureLod(move1,rest/bands.y,0.).y;
         vec3 body=inside*mix(vec3(.004,.053,.098),vec3(.006,.044,.088),night);
         float away=max(0.,dot(-v,normalize(sunDirection+n*.25)));
         float thin=smoothstep(-.12,.55,crest)*(.30+.70*smoothstep(.0,.34,dot(slope,normalize(-v.xz))));
@@ -122,23 +152,37 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         float fh=.02+.98*pow(1.-max(dot(h,v),0.),5.);
         col+=min(sunColour*shine*fh*lobe/(4.*max(nv,.12)),vec3(mix(22.,.55,night)))*mix(1.,.55,night);
         // Small breaking crests, where the surface folds over itself.
-        float fold=textureLod(move0,rest/bands.x,.5).w*.6+texture2D(move1,rest/bands.y).w*.4;
-        float lace=vnoise(rest*6.5+time*.2)*.6+vnoise(rest*17.-time*.3)*.4;
-        float foam=smoothstep(.60,.30,fold+.25*lace)*gust*gust*(1.-smoothstep(20.,150.,dist))*.6;
-        if(tempest>.01){
-          // Heavy weather: crests break and leave long torn streaks.
-          float torn=vnoise(rest*vec2(.16,.42)+vec2(time*.10,time*.22))*.55+vnoise(rest*vec2(.55,1.3)-time*.3)*.30+lace*.15;
-          foam+=tempest*smoothstep(.50,.74,torn+.16*g.x/(1.+.0*dist)-.04)*(.75-.35*smoothstep(200.,2400.,dist))*smoothstep(4200.,900.,dist);
+        if(flight<1.||tempest>.01||ringing>.5){
+          float fold=textureLod(move0,rest/bands.x,.5).w*.6+texture2D(move1,rest/bands.y).w*.4;
+          float lace=vnoise(rest*6.5+time*.2)*.6+vnoise(rest*17.-time*.3)*.4;
+          float foam=smoothstep(.60,.30,fold+.25*lace)*gust*gust*(1.-smoothstep(20.,150.,dist))*.6;
+          if(tempest>.01){
+            // Heavy weather: crests break and leave long torn streaks.
+            float torn=vnoise(rest*vec2(.16,.42)+vec2(time*.10,time*.22))*.55+vnoise(rest*vec2(.55,1.3)-time*.3)*.30+lace*.15;
+            foam+=tempest*smoothstep(.50,.74,torn+.16*g.x/(1.+.0*dist)-.04)*(.75-.35*smoothstep(200.,2400.,dist))*smoothstep(4200.,900.,dist);
+          }
+          foam+=smoothstep(.55,1.,length(ring.yz)*3.2)*lace*.22*(1.-smoothstep(6.,20.,dist));
+          vec3 white=.82*(sunColour*sunDown*shine+skyLight)/PI;
+          col=mix(col,white,clamp(foam,0.,.8));
+          if(night>.2)col+=night*vec3(.01,.20,.23)*smoothstep(.12,.9,length(ring.yz)*2.4)*(.4+lace);
         }
-        foam+=smoothstep(.55,1.,length(ring.yz)*3.2)*lace*.22*(1.-smoothstep(6.,20.,dist));
-        vec3 white=.82*(sunColour*sunDown*shine+skyLight)/PI;
-        col=mix(col,white,clamp(foam,0.,.8));
-        if(night>.2)col+=night*vec3(.01,.20,.23)*smoothstep(.12,.9,length(ring.yz)*2.4)*(.4+lace);
         // Night water is deep blue, never black: the whole sky shines into it a little.
         col+=night*vec3(.0030,.0082,.0165)*(.75+.5*thin+.35*smoothstep(-.4,.5,crest))*(1.-.5*fresnel);
-        col=throughAir(col,-v,dist);
-        // The far edge dissolves into the same air as the sky above it.
-        col=mix(col,haze(-v),smoothstep(2500.,17000.,dist)*.9);
+        // Excess slant path is zero at nadir and grows towards the horizon.
+        vec3 air=haze(-v);
+        float path=max(0.,dist-cameraPosition.y);
+        float low=exp(-dist*fog)*(1.-.9*smoothstep(2500.,17000.,dist));
+        if(flight>0.){
+          // The long path over water sees diffuse skylight, not the hot
+          // horizon. Keep the directional glint and the wave normals visible.
+          float dusk=lowSun();
+          vec3 scatter=mix(air,seaScatter()*.32,dusk);
+          float high=exp(-path*(fog+mix(.000045,.000006,dusk)));
+          col=mix(scatter,col,mix(low,high,flight));
+          // Off-axis rays can still hit the grid beyond the horizon circle.
+          float edge=flight*smoothstep(mix(16000.,29000.,dusk),mix(34000.,39500.,dusk),dist);
+          if(edge>0.)col=mix(col,offshore(-v,air),edge);
+        }else col=mix(air,col,low);
         gl_FragColor=vec4(min(col,vec3(24.)),1.);
       }`,
   })
@@ -162,9 +206,19 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
     },
     update(camera: THREE.PerspectiveCamera, width: number, height: number) {
       uniforms.eye.value.copy(camera.position)
-      const d = camera.getWorldDirection(new THREE.Vector3()), l = Math.hypot(d.x, d.z) || 1
-      uniforms.facing.value.set(d.x / l, d.z / l)
+      const d = camera.getWorldDirection(direction), l = Math.hypot(d.x, d.z)
+      if (l > 1e-6) uniforms.facing.value.set(d.x / l, d.z / l)
+      else uniforms.facing.value.set(0, -1)
       const half = Math.tan((camera.fov * Math.PI) / 360)
+      const h = camera.position.y, flight = THREE.MathUtils.smoothstep(h, 60, 150)
+      // A ray inside the view cone can stray sideways by at most the
+      // half diagonal times its axial distance, even when banked.
+      const diagonal = half * Math.hypot(1, camera.aspect) * 1.05
+      const back = 0.6 + flight * h * diagonal
+      const scale = 0.05 + flight * h * (1 + diagonal)
+      const reach = THREE.MathUtils.lerp(0.05 * Math.expm1(12.6), camera.far * Math.hypot(1, diagonal) + back, flight)
+      grid.set(scale, Math.log1p(reach / scale), back, diagonal)
+      uniforms.flight.value = flight
       uniforms.spread.value = (half * camera.aspect * 1.12 + 0.06) / Math.max(0.35, l - Math.abs(d.y) * half)
       uniforms.resolution.value.set(width, height)
       uniforms.ringing.value = time.value - last < 6 ? 1 : 0

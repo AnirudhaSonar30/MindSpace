@@ -57,6 +57,7 @@ async function pose(query: string) {
     drift: asked.get('drift')?.split(',').map(Number),
     place: asked.get('place')?.split(',').map(Number),
     lift: asked.has('lift') ? number('lift', 0) : undefined,
+    calm: asked.has('calm') ? number('calm', 0) : undefined,
   }
   // Ocean stores forward travel as positive, studio terrain takes scene x,z.
   if (terrainPose && at.place) at.place[1] *= -1
@@ -150,10 +151,19 @@ async function inspect(name: string) {
     carrier.add(mesh)
     body = mesh
     span = lengths[name] * 1.35
+    // The circle is swum at 1.4 * .32 m/s. Beat, stroke and bend follow it, as the reef does.
+    const length = lengths[name],
+      hz = 0.75 + (1.25 * 1.4 * 0.32) / length,
+      pose = new T.Matrix4().makeScale(length, length, length)
     swim = () => {
       const t = time.value * 0.32
       body.position.set(1.4 * (1 - Math.cos(t)), 0.04 * Math.sin(2 * t), 1.4 * Math.sin(t))
       body.rotation.y = t
+      pose.elements[3] = time.value * hz * 2 * Math.PI
+      pose.elements[7] = 1
+      pose.elements[11] = (0.5 * length) / 1.4
+      mesh.setMatrixAt(0, pose)
+      mesh.instanceMatrix.needsUpdate = true
     }
   }
   subject.traverse((o) => {
@@ -164,6 +174,7 @@ async function inspect(name: string) {
   })
   const requested = Number(params.get('depth') ?? defaultDepth)
   const depth = Number.isFinite(requested) ? T.MathUtils.clamp(requested, 0.51, 1) : defaultDepth
+  const above = params.get('from') === 'above'
   const focus = new T.Vector3(),
     offset = new T.Vector3()
   let elapsed = 0,
@@ -181,7 +192,9 @@ async function inspect(name: string) {
     body.updateWorldMatrix(true, false)
     focus.copy(centre).applyMatrix4(body.matrixWorld)
     const yaw = body.rotation.y
-    offset.set(Math.cos(yaw), name === 'manta' ? -0.45 : 0.08, -Math.sin(yaw)).setLength(distance)
+    // studio.html?life=perch&from=above looks down on the swimming body.
+    if (above) offset.set(0.02 * Math.cos(yaw), 1, -0.02 * Math.sin(yaw)).setLength(distance)
+    else offset.set(Math.cos(yaw), name === 'manta' ? -0.45 : 0.08, -Math.sin(yaw)).setLength(distance)
     camera.position.copy(focus).add(offset)
     camera.lookAt(focus)
     camera.fov = T.MathUtils.radToDeg(
