@@ -161,7 +161,12 @@ export function Sanctuary() {
   useEffect(() => () => voice.current?.stop(), [])
   useEffect(() => {
     const el = canvas.current!
+    let lost = false
     const fallback = () => {
+      initialOpening.current = false
+      drift(false)
+      rest(false)
+      enableNight(false)
       write(false)
       glide(false)
       scene.current?.dispose()
@@ -180,60 +185,85 @@ export function Sanctuary() {
       setZone(0)
       audio.current?.descend(0)
     }
-    const start = () => setReady(true)
+    const start = () => {
+      // Mark the first rendered frame, including a film interrupted by tab eviction.
+      if (initialOpening.current) openingSeen('remember')
+      setReady(true)
+      setStill(false)
+    }
+    const lose = (event: Event) => {
+      event.preventDefault() // Allow the browser to restore this canvas.
+      lost = true
+      fallback()
+    }
+    const restore = () => {
+      if (!lost) return
+      lost = false
+      // Leave the still shore interactive until a new renderer has drawn a frame.
+      connect(true)
+    }
     const stars = () => enableNight(true)
     el.addEventListener('nightready', stars)
     el.addEventListener('oceanready', start)
-    el.addEventListener('webglcontextlost', fallback)
+    el.addEventListener('webglcontextlost', lose)
+    el.addEventListener('webglcontextrestored', restore)
     el.addEventListener('oceanerror', fallback)
-    let count: ReturnType<typeof ages> | undefined
-    try {
-      scene.current = ocean(
-        el,
-        motion.matches,
-        (value) => {
-          dive(value > 0.075)
-          setZone(nearestStop(value))
-          el.parentElement?.style.setProperty('--progress', String(railProgress(value)))
-          el.parentElement?.style.setProperty('--intro', String(Math.min(1, value / 0.075)))
-          position.current = value
-          audio.current?.descend(value)
-        },
-        (x) => audio.current?.accent(x),
-        (kind, strength) => audio.current?.cue?.(kind, strength),
-        initialOpening.current
-          ? (t, held) => {
-              if (t < 0) {
-                setForming(false)
-                audio.current?.calm()
-                return
+    function connect(restoring: boolean) {
+      let count: ReturnType<typeof ages> | undefined
+      try {
+        scene.current = ocean(
+          el,
+          restoring || motion.matches,
+          (value) => {
+            dive(value > 0.075)
+            setZone(nearestStop(value))
+            el.parentElement?.style.setProperty('--progress', String(railProgress(value)))
+            el.parentElement?.style.setProperty('--intro', String(Math.min(1, value / 0.075)))
+            position.current = value
+            audio.current?.descend(value)
+          },
+          (x) => audio.current?.accent(x),
+          (kind, strength) => audio.current?.cue?.(kind, strength),
+          initialOpening.current
+            ? (t, held) => {
+                if (t < 0) {
+                  setForming(false)
+                  audio.current?.calm()
+                  return
+                }
+                // The score runs on real seconds; the film is authored on a slower clock.
+                moment.current = [t / PACE, held]
+                audio.current?.follow(t / PACE, held)
+                const el = veil.current
+                if (!el) return
+                if (age.current) (count ??= ages(age.current))(years(t, held))
+                const caption = lines.find(line => t > line.from && t < line.to)?.text ?? ''
+                if (announce.current && announce.current.textContent !== caption) {
+                  announce.current.textContent = caption
+                }
+                Array.from(el.querySelectorAll('p')).forEach((p, i) => {
+                  const on = t > lines[i].from && t < lines[i].to
+                  if (p.dataset.on !== String(on)) p.dataset.on = String(on)
+                })
               }
-              // The score runs on real seconds; the film is authored on a slower clock.
-              moment.current = [t / PACE, held]
-              audio.current?.follow(t / PACE, held)
-              const el = veil.current
-              if (!el) return
-              if (age.current) (count ??= ages(age.current))(years(t, held))
-              const caption = lines.find(line => t > line.from && t < line.to)?.text ?? ''
-              if (announce.current && announce.current.textContent !== caption) {
-                announce.current.textContent = caption
-              }
-              Array.from(el.querySelectorAll('p')).forEach((p, i) => {
-                const on = t > lines[i].from && t < lines[i].to
-                if (p.dataset.on !== String(on)) p.dataset.on = String(on)
-              })
-            }
-          : undefined,
-      )
-    } catch (error) {
-      console.warn('Ocean renderer unavailable', error)
-      fallback()
+            : undefined,
+        )
+      } catch (error) {
+        console.warn('Ocean renderer unavailable', error)
+        fallback()
+      }
     }
+    connect(false)
     const scroll = () => {
       if (guided.current || el.parentElement?.dataset.resting === 'true') return
       const span = document.documentElement.scrollHeight - innerHeight
       const value = span > 0 ? depthAtScroll(Math.min(1, Math.max(0, scrollY / span))) : 0
       scene.current?.seek(value)
+    }
+    // Reloaded tabs may otherwise recover their old underwater scroll offset.
+    if (performance.getEntriesByType('navigation').some(entry =>
+      (entry as PerformanceNavigationTiming).type === 'reload')) {
+      window.scrollTo({ top: 0, behavior: 'instant' })
     }
     scroll()
     window.addEventListener('scroll', scroll, { passive: true })
@@ -263,7 +293,8 @@ export function Sanctuary() {
       window.removeEventListener('keydown', escape)
       el.removeEventListener('oceanready', start)
       el.removeEventListener('nightready', stars)
-      el.removeEventListener('webglcontextlost', fallback)
+      el.removeEventListener('webglcontextlost', lose)
+      el.removeEventListener('webglcontextrestored', restore)
       el.removeEventListener('oceanerror', fallback)
     }
   }, [])
@@ -527,11 +558,7 @@ export function Sanctuary() {
             <button
               ref={skip}
               className="skip"
-              onClick={() => {
-                // Whoever skips once is spared the repeat on the next reload.
-                openingSeen('remember')
-                scene.current?.skip()
-              }}
+              onClick={() => scene.current?.skip()}
             >
               Skip
             </button>
@@ -1033,6 +1060,9 @@ export function Sanctuary() {
     </main>
   )
 }
+// Own reload positioning before the browser restores scroll. A live bfcache
+// document retains its existing scroll and scene.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 createRoot(document.getElementById('root')!).render(<Sanctuary />)
 
 if (import.meta.env.PROD && !import.meta.env.DEV && !navigator.webdriver &&

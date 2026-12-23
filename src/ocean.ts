@@ -38,7 +38,7 @@ export function ocean(
     renderer.dispose()
     throw Error('Floating point rendering unavailable')
   }
-  const fail = () => canvas.dispatchEvent(new Event('oceanerror'))
+  const fail = () => { if (!disposed) canvas.dispatchEvent(new Event('oceanerror')) }
   renderer.debug.onShaderError = (gl, _program, vertex, fragment) => {
     console.error(gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment))
     queueMicrotask(fail)

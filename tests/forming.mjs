@@ -17,7 +17,8 @@ await suite(async (open) => {
   await click('Explore')
   await Promise.all([page.waitForEvent('load'), click('Watch it form')])
   await button('Skip').waitFor()
-  assert.equal(await seen(), null)
+  // Replay consumes the exception as soon as the first frame is ready.
+  assert.equal(await seen(), 'yes')
   await page.keyboard.press('Escape')
   await landed()
   assert.equal(audio.length, 0)

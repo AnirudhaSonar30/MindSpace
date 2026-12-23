@@ -6,6 +6,8 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys()
     await Promise.all(keys.filter(k => k.startsWith(prefix) && k !== version).map(k => caches.delete(k)))
+    // Claim the initial visit for caching. Updates wait for old clients to
+    // close, and never navigate or ask an open page to reload.
     await self.clients.claim()
   })())
 })
