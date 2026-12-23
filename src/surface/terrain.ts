@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Request as LightingRequest } from './terrain-light.worker'
 import { airGLSL } from './air'
 
 type Meta = {
@@ -34,11 +35,14 @@ function topology() {
 }
 
 const vertexShader = `
+attribute vec2 exposureSample;
 varying vec3 site, up;
+varying vec2 exposureField;
 varying vec2 photoUV, clipX;
 void main(){
   site = position;
   up = normal;
+  exposureField = exposureSample;
   photoUV = uv;
   gl_Position = projectionMatrix * viewMatrix * vec4(site, 1.);
   clipX = gl_Position.xw;
@@ -46,7 +50,14 @@ void main(){
 const fragmentShader =
   airGLSL +
   `
-uniform sampler2D ortho, limestone;
+uniform sampler2D ortho, limestone, slopeMap;
+uniform float tileWidth;
+float shadowMask(vec3 c){
+  float l=dot(c,vec3(.25,.62,.13));
+  float cool=(c.b-c.r)/max(.018,l);
+  return max((1.-smoothstep(.035,.26,l))*smoothstep(-.06,.30,cool),
+             1.-smoothstep(.018,.095,l));
+}
 uniform vec4 refined;
 // The side projections share elevation as their vertical coordinate so
 // strata run continuously round a spur. Tint comes from the local ortho.
@@ -59,8 +70,12 @@ uniform float reveal;
 uniform vec3 peakColour;
 uniform float moonGlow;
 varying vec3 site, up;
+varying vec2 exposureField;
 varying vec2 photoUV, clipX;
 void main(){
+  // The reflected camera is below sea level. The submerged apron and
+  // vertical tile skirts must never occlude the reflected sky.
+  if(cameraPosition.y<0. && site.y<0.)discard;
   // Complement the panorama in a narrow feathered band, including in the mirror.
   if(reveal<1. && .5+.5*clipX.x/clipX.y+.06*hash12(gl_FragCoord.xy)>=1.06*reveal)discard;
   int quadrant = (photoUV.x>=.5 ? 1 : 0)+(photoUV.y>=.5 ? 2 : 0);
@@ -71,33 +86,70 @@ void main(){
   // The ortho is already linearised by the sRGB texture. Recover some
   // light in photographed shade with a wider footprint, retaining texture.
   vec3 a = texture2D(ortho,photoUV).rgb;
-  vec3 mean = texture2D(ortho,photoUV,3.).rgb;
   vec3 weights = vec3(.25,.62,.13);
   float value = dot(a,weights);
-  float shade = 1.-smoothstep(.035,.32,value);
-  a = mix(a,max(a,mean),.43*shade);
-  // Reduce blue sky cast in shade without bleaching the green slopes.
-  a = mix(a,vec3(dot(a,weights)),.36*shade*smoothstep(0.,.08,a.b-a.r));
-  float cliff = 1.-smoothstep(.49,.79,n.y);
+  float cliff = 1.-smoothstep(.43,.76,n.y);
   vec3 w = pow(abs(n),vec3(5.));
   w /= dot(w,vec3(1.));
   vec3 beds = site;
-  beds.y += dot(site.xz,vec2(.052,-.032)) + 5.*vnoise(site.xz*.012);
+  float warp=vnoise(site.xz*.009+site.y*.003);
+  beds.y += dot(site.xz,vec2(.052,-.032))+17.*warp+3.*vnoise(site.xy*.022);
   float grain = strata(beds/vec3(242.,134.,242.),w);
   float detail = strata((beds+vec3(42.,17.,32.))/vec3(61.,39.,61.),w);
-  // Bright faces and shaded gullies retain some photographed variation
-  // without dragging the grass at the crest down a vertical wall.
-  float stone = .19 + .23*sqrt(max(.0,dot(mean,weights)));
-  stone *= clamp(1.+.84*grain+.47*detail,.48,1.56);
-  vec3 local = clamp(mean/(.035+dot(mean,weights)),vec3(.83),vec3(1.12));
-  a = mix(a,stone*mix(vec3(1.,.975,.94),local,.24),cliff);
-  value = dot(a,weights);
+
+  // Feather in metres. Weighted donors keep the fill continuous when
+  // two sides of a gully differ in colour or brightness.
+  float blur=clamp(log2(2048./tileWidth),0.,3.);
+  float mask=mix(shadowMask(a),shadowMask(textureLod(ortho,photoUV,blur).rgb),.44);
+  float repair=smoothstep(.025,.88,mask);
+  if(repair>0.){
+    float meadow=smoothstep(.76,.98,n.y)*(1.-smoothstep(100.,560.,site.y));
+    vec3 base=mix(vec3(.315,.296,.266),vec3(.155,.176,.085),meadow);
+    vec3 sum=.24*base;
+    float total=.24;
+    for(int i=0;i<8;i++){
+      float angle=float(i)*2.39996;
+      vec2 uv=photoUV+vec2(cos(angle),sin(angle))*(.035+.043*float(i));
+      vec3 c=textureLod(ortho,uv,2.).rgb;
+      float slope=textureLod(slopeMap,uv,0.).r;
+      float weight=(1.-shadowMask(c))*exp(-36.*pow(abs(slope-n.y),2.));
+      weight*=smoothstep(0.,.04,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
+      sum+=weight*c;
+      total+=weight;
+    }
+    float variation=.19*(vnoise(site.xz*.046)-.5)+.27*grain+.21*detail;
+    vec3 fill=sum/total*(1.+variation);
+    a=mix(a,fill,repair);
+  }
+
+  // Keep scree and meadows from the aerial image. The steeper the face,
+  // the less area the aerial photograph captured per metre of rock.
+  float ochre = smoothstep(.68,.91,vnoise(vec2(beds.y*.031,dot(site.xz,vec2(.011,.016)))))*smoothstep(.22,.74,warp);
+  float runoff = smoothstep(.69,.94,vnoise(vec2(dot(site.xz,vec2(.087,.11)),site.y*.006)));
+  vec3 mineral=mix(vec3(.99,.97,.94),vec3(1.07,.97,.82),ochre);
+  float stone=.155+.24*sqrt(dot(a,weights));
+  stone*=clamp(1.+.29*grain+.24*detail-.34*runoff,.46,1.48);
+  a=mix(a,stone*mineral,cliff*mix(.52,.94,max(repair,1.-smoothstep(.22,.60,n.y))));
+  float scree = smoothstep(.6,.8,n.y)*(1.-smoothstep(.85,.98,n.y))*smoothstep(.19,.43,a.r);
+  a=mix(a,vec3(1.,.968,.904)*dot(a,weights),scree*.42);
+
+  // Recover the triangle slope under the interpolated grid normal. Perturb
+  // its tangent plane by the screen derivatives of the limestone relief.
+  vec3 dx=dFdx(site),dy=dFdy(site);
+  vec3 face=cross(dx,dy);
+  face*=inversesqrt(max(1.e-12,dot(face,face)));
+  n=normalize(mix(n,face*sign(dot(n,face)),.24*cliff));
+  vec3 tx=cross(dy,n),ty=cross(n,dx);
+  float det=dot(dx,tx);
+  float relief=grain*2.6+detail*.93;
+  vec3 grad=(tx*dFdx(relief)+ty*dFdy(relief))*sign(det)/max(abs(det),1.e-6);
+  n=normalize(n-cliff*grad/max(1.,length(grad)*1.5));
+  value=dot(a,weights);
   vec3 rock = a*vec3(.95,.88,.78);
   rock = mix(rock,dot(rock,weights)*vec3(.86,1.,1.16),night*.72);
 
-  // Same lighting as panorama.lit. Estimate sky exposure from slope:
-  // the panoramic visibility atlas cannot be projected onto back faces.
-  float open = .5+.5*n.y;
+  float open = mix(.19,1.,exposureField.y*exposureField.y)*(.85+.15*n.y);
+  open *= 1.-.32*smoothstep(.23,.65,sunDirection.y)*(1.-exposureField.y);
   float shine = mix(.5,1.,sunshine(site.xz));
   vec3 beam = mix(sunColour,peakColour,clamp(site.y/1300.,0.,1.)*step(night,.5));
   vec3 sky = mix(groundLight,skyLight,.5+.5*n.y)*vec3(.82,.92,1.18)*open*.62;
@@ -106,6 +158,7 @@ void main(){
   vec3 bounce = beam*.050*open*shine;
   // Wrap direct light and temper it on already sunlit pale faces.
   float direct = max(0.,(dot(n,sunDirection)+.28)/1.28)*shine*mix(.72,.36,smoothstep(.14,.65,value));
+  direct *= exposureField.x;
   vec3 colour = rock*(beam*direct+sky+bounce)/PI;
   colour *= mix(1.,clamp(.91+.3*direct,.91,1.15),cliff*(1.-night));
   float clearAir = (1.-rain)*(1.-night)*(1.-smoothstep(5000.,11000.,distanceToEye));
@@ -122,6 +175,7 @@ type Tile = {
   bounds: T.Box3
   children: Tile[]
   mesh?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
+  litFrom?: T.Vector3
   bitmap?: ImageBitmap
 }
 
@@ -130,6 +184,7 @@ export function terrain(
   uniforms: Record<string, T.IUniform>,
   modest: boolean,
   reveal = { value: 1 },
+  live = false,
 ) {
   const group = new T.Group(),
     index = topology(),
@@ -232,11 +287,21 @@ export function terrain(
     rim.forEach((k, i) => normals.copyWithin(3 * (count + i), 3 * k, 3 * k + 3))
     geometry.setAttribute('normal', new T.BufferAttribute(normals, 3))
     geometry.normalizeNormals()
+    // One byte per grid point for slope-aware photo repair.
+    const slopes = new Uint8Array(count)
+    for (let k = 0; k < count; k++) slopes[k] = Math.round(255 * normals[3 * k + 1])
+    const slopeMap = new T.DataTexture(slopes, stride, stride, T.RedFormat)
+    slopeMap.minFilter = slopeMap.magFilter = T.LinearFilter
+    slopeMap.needsUpdate = true
+    const initial = new Uint8Array((count + rim.length) * 2).fill(220)
+    geometry.setAttribute('exposureSample', new T.BufferAttribute(initial, 2, true))
     geometry.computeBoundingSphere()
     const material = new T.ShaderMaterial({
       uniforms: {
         ...uniforms,
         reveal,
+        slopeMap: { value: slopeMap },
+        tileWidth: { value: t.size },
         limestone: { value: limestone },
         refined: { value: new T.Vector4(0, 0, 0, 0) },
         ortho: { value: texture },
@@ -245,6 +310,7 @@ export function terrain(
       fragmentShader,
       side: T.DoubleSide,
     })
+    t.litFrom = undefined
     t.bitmap = colour
     t.mesh = new T.Mesh(geometry, material)
     t.mesh.name = t.id
@@ -259,10 +325,78 @@ export function terrain(
     if (resident.size > 1) mesh.geometry.setIndex(null)
     mesh.geometry.dispose()
     mesh.material.uniforms.ortho.value.dispose()
+    mesh.material.uniforms.slopeMap.value.dispose()
     mesh.material.dispose()
     t.bitmap?.close()
     t.bitmap = t.mesh = undefined
     resident.delete(t)
+  }
+  let worker: Worker | undefined
+  let finishLight: (() => void) | undefined
+  let sent = new Set<string>()
+  let failed = false
+  function lightTiles(camera: T.PerspectiveCamera) {
+    if (failed || finishLight || cancel.signal.aborted) return
+    const sun = (uniforms.sunDirection.value as T.Vector3).clone().normalize()
+    const draw = [...resident].filter(
+      (t) => t.mesh?.visible && (!t.litFrom || t.litFrom.dot(sun) < Math.cos(Math.PI / 180)),
+    )
+    if (!draw.length) return
+    draw.sort(
+      (a, b) =>
+        a.bounds.distanceToPoint(camera.position) - b.bounds.distanceToPoint(camera.position),
+    )
+    try {
+      worker ??= new Worker(new URL('./terrain-light.worker.ts', import.meta.url), {
+        type: 'module',
+      })
+    } catch (error) {
+      failed = true
+      console.warn('Terrain lighting unavailable', error)
+      return
+    }
+    const transfer: ArrayBuffer[] = []
+    const fields = [...resident].map(({ id, x, z, size, mesh }) => {
+      if (sent.has(id)) return { id, x, z, size }
+      const position = mesh!.geometry.getAttribute('position')
+      const y = new Float32Array(count)
+      for (let i = 0; i < count; i++) y[i] = position.getY(i)
+      transfer.push(y.buffer)
+      return { id, x, z, size, y }
+    })
+    sent = new Set(fields.map((f) => f.id))
+    const task: LightingRequest = {
+      fields,
+      draw: draw.map((t) => t.id),
+      sun: sun.toArray(),
+      modest,
+    }
+    const done = new Promise<void>((resolve) => {
+      finishLight = resolve
+    })
+    worker.onmessage = ({ data }) => {
+      if (!data) {
+        finishLight?.()
+        finishLight = undefined
+        return
+      }
+      const tile = draw.find((t) => t.id === data.id)
+      if (!tile?.mesh) return
+      const attribute = tile.mesh.geometry.getAttribute('exposureSample') as T.BufferAttribute
+      const values = attribute.array
+      values.set(data.light)
+      rim.forEach((k, i) => values.copyWithin(2 * (count + i), 2 * k, 2 * k + 2))
+      attribute.needsUpdate = true
+      tile.litFrom = sun
+    }
+    worker.onerror = () => {
+      failed = true
+      worker?.terminate()
+      finishLight?.()
+      finishLight = undefined
+    }
+    worker.postMessage(task, transfer)
+    return done
   }
   let pending: Promise<Tile> | undefined
   async function refine(camera: T.PerspectiveCamera) {
@@ -351,6 +485,8 @@ export function terrain(
       }
     }
     await Promise.all([worker(), worker(), worker()])
+    const lighting = lightTiles(camera)
+    if (!live) await lighting
   }
   let busy: Promise<void> | undefined
   return {
@@ -404,6 +540,8 @@ export function terrain(
     },
     dispose() {
       cancel.abort()
+      worker?.terminate()
+      finishLight?.()
       limestone.dispose()
       limestone.image?.close()
       for (const t of resident) drop(t)
@@ -420,7 +558,7 @@ export function crossing(
   reveal: T.IUniform<number>,
 ) {
   const camera = above.world.camera
-  const tiles = terrain(renderer, above.weather.uniforms, modest, reveal)
+  const tiles = terrain(renderer, above.weather.uniforms, modest, reveal, true)
   above.things.add(tiles.group)
   tiles.group.visible = false
   let safeX = controls.offset.x,
