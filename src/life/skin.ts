@@ -74,7 +74,7 @@ export function skin(
    // Stable coverage preserves opaque depth and the water distance in alpha.
    float cover=presence;
    #ifndef STUDIO_CLOSE
-   cover*=smoothstep(3.,5.,distance(cameraPosition,site));
+   cover*=smoothstep(1.2,2.2,distance(cameraPosition,site));
    #endif
    if(cover<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
    vec3 v=normalize(site-cameraPosition);

@@ -73,18 +73,18 @@ void main(){
  vec3 centre=seed;
  mat3 basis=mat3(instanceMatrix);
  #if FLOW>0
-   float pace=time*.195;
+   float pace=time*.29;
    #if FLOW==3
     float a=pace+float(gl_InstanceID)*2.094395;
     centre=hunter(a);
     vec3 ahead=normalize(hunter(a+.028)-centre);
     float size=.70;
    #else
-    float a=seed.x+time*(FLOW==1?.135:.059);
-    float drift=FLOW==1?.19:.075;
+    float a=seed.x+time*(FLOW==1?.2:.088);
+    float drift=FLOW==1?.28:.11;
     float k=seed.z+drift*time;
     centre=path(a,seed.y,k);
-    float stepA=FLOW==1?.0135:.0059;
+    float stepA=FLOW==1?.02:.0088;
     vec3 ahead=normalize(path(a+stepA,seed.y,k+.1*drift)-path(a-stepA,seed.y,k-.1*drift));
     float size=FLOW==1?.19:.24;
     #if FLOW==1
@@ -128,8 +128,8 @@ void main(){
    float beat=instanceMatrix[0].w;
  #else
    // Mean cruise speed plus a periodic correction for the long sides of the oval.
-   float speed=FLOW==3?.37:(FLOW==1?.22:.26);
-   float rate=.36+.33*speed/bodyLength;
+   float speed=FLOW==3?.55:(FLOW==1?.33:.39);
+   float rate=.9+1.3*speed/bodyLength;
    float beat=6.2831853*rate*time+id*41.+(FLOW==2?.68:-.36)*sin(2.*a);
  #endif
  float glide=smoothstep(.23,.62,bodyLength)*smoothstep(.2,.95,sin(time*1.14+id*27.));
@@ -296,7 +296,7 @@ export function fish(
     } else visitor.value.set(100, 100, 100)
     presence.value = weight
     if (ball) return
-    const t = time.value * 0.5
+    const t = time.value * 0.75
     const reset = previous < 0 || Math.abs(t - previous) > 0.6
     const dt = reset ? 0 : Math.min(0.09, Math.max(0, t - previous))
     previous = t
@@ -326,7 +326,7 @@ export function fish(
           f.v.set(-sin(a), 0.1 * cos(a), cos(a)).multiplyScalar(slow * 0.4)
         }
         const length = size * (1 + 0.18 * sin(f.phase * 14))
-        const rate = 0.36 + 0.33 * f.v.length() * 0.5 / length
+        const rate = 0.9 + 1.3 * f.v.length() * 0.75 / length
         if (reset) {
           f.heading = Math.atan2(f.v.x, f.v.z)
           f.beat = f.phase * 17 + time.value * rate * 2 * Math.PI
@@ -334,7 +334,7 @@ export function fish(
           const turn = Math.atan2(f.v.x, f.v.z) - f.heading
           const arc = Math.atan2(sin(turn), cos(turn))
           f.heading += T.MathUtils.clamp(arc * (1 - Math.exp(-5 * dt)), -2.6 * dt, 2.6 * dt)
-          f.beat += 2 * dt * rate * 2 * Math.PI
+          f.beat += (dt / 0.75) * rate * 2 * Math.PI
         }
         f.next.copy(goal).sub(f.p).multiplyScalar(1.3)
         for (const other of fish) {
