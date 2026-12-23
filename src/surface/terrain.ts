@@ -102,6 +102,12 @@ void main(){
   // two sides of a gully differ in colour or brightness.
   float blur=clamp(log2(2048./tileWidth),0.,3.);
   float mask=mix(shadowMask(a),shadowMask(textureLod(ortho,photoUV,blur).rgb),.44);
+  // Shadow rims in the photograph are darker than both sides and cool, but
+  // too light for the mask: take them too, or they stay as thin outlines.
+  float around=dot(textureLod(ortho,photoUV,blur+2.5).rgb,vec3(.25,.62,.13));
+  float own=dot(a,vec3(.25,.62,.13));
+  float rim=(1.-smoothstep(.62,.9,own/max(around,.01)))*smoothstep(-.05,.1,(a.b-a.r)/max(.018,own));
+  mask=max(mask,rim*.9);
   float repair=smoothstep(.025,.88,mask);
   if(repair>0.){
     float meadow=smoothstep(.76,.98,n.y)*(1.-smoothstep(100.,560.,site.y));
