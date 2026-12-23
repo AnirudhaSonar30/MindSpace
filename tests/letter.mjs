@@ -67,7 +67,7 @@ await suite(async (open) => {
     assert(await note.evaluate((el) => !el.isConnected && el.value.length === 0))
     if (mobile) await page.touchscreen.tap(100, 460)
     else await page.keyboard.press('ArrowRight')
-    await click(/Let it go/, dialog)
+    await click(/Let it sail/, dialog)
     if (!mobile) await click('Skip animation', dialog)
     await click('Fold another', dialog)
     assert(await field.evaluate((el) => !el.value))

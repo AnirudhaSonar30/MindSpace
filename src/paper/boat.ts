@@ -143,16 +143,20 @@ export function paperVessel(world: SurfaceWorld) {
     target = 0,
     last = -1,
     heave = 0,
-    nextRing = 0
+    nextRing = 0,
+    sinking = false
   let finish: (() => void) | undefined, rect: DOMRect | undefined
   const camera = world.camera
   const up = new THREE.Vector3(0, 1, 0),
     normal = up.clone(),
     temp = up.clone(),
     axis = up.clone(),
-    q = new THREE.Quaternion()
+    q = new THREE.Quaternion(),
+    tip = new THREE.Quaternion()
   const centre = new THREE.Vector3()
   const contact = 8.06
+  // Seconds for a boat that is let down to go under.
+  const SUNK = 15
 
   const launch = new THREE.Vector3(),
     course = new THREE.Vector3()
@@ -170,10 +174,11 @@ export function paperVessel(world: SurfaceWorld) {
       return waterLevel.value
     },
     get farewell() {
-      return phase === 5 ? 1 : phase === 4 ? ease(age, 24, 46) : 0
+      return phase === 5 ? 1 : phase === 4 ? (sinking ? ease(age, 8, SUNK) : ease(age, 24, 46)) : 0
     },
-    stage(n: number, r?: DOMRect, done?: () => void) {
+    stage(n: number, r?: DOMRect, done?: () => void, sink = false) {
       if (n === phase) return
+      sinking = n === 4 && sink
       phase = n
       object.visible = n >= 2 && n <= 4
       age = 0
@@ -270,7 +275,9 @@ export function paperVessel(world: SurfaceWorld) {
       axis.normalize()
       const start = 2.48
       // A light puff first, then the outgoing current takes over.
-      const travel = 0.055 * away + 0.026 * away * away + 0.074 * Math.max(0, away - 10) ** 2
+      const travel = sinking
+        ? 0.07 * away * (1 - 0.5 * ease(away, 2, 12))
+        : 0.055 * away + 0.026 * away * away + 0.074 * Math.max(0, away - 10) ** 2
       lane = still ? target : damp(lane, target, 2.35, dt)
       const lateral = lane
       if (phase === 4) axis.copy(course)
@@ -312,6 +319,13 @@ export function paperVessel(world: SurfaceWorld) {
       const surface = new THREE.Vector3(x, heave, z)
       const keel = 0.444 * size - 0.053 * Math.sin(9 * settle) * Math.exp(-4 * settle)
       const afloat = surface.clone().addScaledVector(normal, keel)
+      // Let down: the paper drinks the water, settles stern first, and goes under.
+      const under = sinking ? ease(away, 1.5, SUNK - 2) : 0
+      if (under > 0) {
+        afloat.y -= under * under * size * 1.1
+        q.multiply(tip.setFromAxisAngle(temp.set(1, 0, 0), -0.55 * ease(away, 2, 9)))
+        q.multiply(tip.setFromAxisAngle(temp.set(0, 0, 1), 0.18 * Math.sin(away * 0.7) * ease(away, 1, 5)))
+      }
       mesh.position.copy(hand).lerp(afloat, land)
       mesh.position.y += 0.24 * Math.sin(Math.PI * land)
       mesh.quaternion.copy(tilt).slerp(q, land)
@@ -326,10 +340,11 @@ export function paperVessel(world: SurfaceWorld) {
         api.onEvent?.('contact', 0.85)
       }
       if (!still && phase >= 3 && age >= nextRing && away < 14) {
-        world.ring(x, z, 0.14 + 0.18 * ease(away, 0, 4))
-        nextRing = age + (phase === 3 ? 0.85 : 0.36)
+        world.ring(x, z, sinking ? 0.12 + 0.3 * under : 0.14 + 0.18 * ease(away, 0, 4))
+        nextRing = age + (phase === 3 ? 0.85 : sinking ? 0.6 + 0.8 * under : 0.36)
       }
-      if (finish && ((phase === 2 && age > contact + 0.55) || (phase === 4 && age >= 46))) {
+      const gone = sinking ? SUNK : 46
+      if (finish && ((phase === 2 && age > contact + 0.55) || (phase === 4 && age >= gone))) {
         const fn = finish
         finish = undefined
         if (phase === 4) api.onEvent?.('gone', 1)

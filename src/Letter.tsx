@@ -6,7 +6,7 @@ type Props = MotionProps & {
   support: React.ReactNode
   calm: boolean
   close: () => void
-  stage: (n: number, rect?: DOMRect, done?: () => void) => void
+  stage: (n: number, rect?: DOMRect, done?: () => void, sink?: boolean) => void
   trace: (u: number, v: number, tap: boolean) => void
   steer: (x: number) => void
   accent: (x: number) => void
@@ -28,6 +28,8 @@ export function Letter({
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [chapter, set] = useState(1)
+  // The boat can sail away, or be let down gently into the water.
+  const [sinking, sink] = useState(false)
   const sheet = useRef<DOMRect>()
   const [covering, cover] = useState(false)
   const lane = useRef(0)
@@ -54,9 +56,10 @@ export function Letter({
       chapter,
       sheet.current,
       chapter === 2 ? () => set(3) : chapter === 4 ? () => set(5) : undefined,
+      sinking,
     )
     heading.current?.focus({ preventScroll: true })
-  }, [chapter, stage])
+  }, [chapter, stage, sinking])
   useEffect(() => {
     const viewport = window.visualViewport
     const fit = () => {
@@ -113,7 +116,9 @@ export function Letter({
           ) : chapter === 3 ? (
             'Your boat is on the water'
           ) : chapter === 4 ? (
-            'Sailing away'
+            sinking ? 'Going under' : 'Sailing away'
+          ) : sinking ? (
+            'The sea has taken it'
           ) : (
             'Your boat has sailed on'
           )}
@@ -224,10 +229,22 @@ export function Letter({
             className="primary"
             onClick={() => {
               accent(0.65)
+              sink(false)
               set(calm ? 5 : 4)
             }}
           >
-            Let it go <span>→</span>
+            Let it sail <span>→</span>
+          </button>
+        )}
+        {chapter === 3 && (
+          <button
+            onClick={() => {
+              accent(0.3)
+              sink(true)
+              set(calm ? 5 : 4)
+            }}
+          >
+            Let it sink <span>↓</span>
           </button>
         )}
         {chapter === 5 && (
@@ -235,6 +252,7 @@ export function Letter({
             <button
               onClick={() => {
                 guide(0)
+                sink(false)
                 set(1)
               }}
             >
