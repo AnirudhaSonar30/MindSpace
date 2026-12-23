@@ -376,8 +376,10 @@ export function Sanctuary() {
   }, [forming])
   useEffect(() => {
     hold.current = drifting && frozen
-    scene.current?.pause(paused || resting || still || atlas || hold.current)
-  }, [paused, resting, still, atlas, drifting, frozen])
+    // Stillness puts the controls away and stops the journey, but the sea keeps
+    // breathing: a picture that has stopped dead reads as something broken.
+    scene.current?.pause(paused || still || atlas || hold.current)
+  }, [paused, still, atlas, drifting, frozen])
   useEffect(() => {
     if (!quiet || frozen || motion.matches) return
     const root = canvas.current?.parentElement

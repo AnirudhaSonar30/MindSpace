@@ -16,7 +16,7 @@ main[data-ready] > .shore h1 {
   position: static;
   grid-column: 1;
   width: auto;
-  font-size: clamp(58px, min(10vw, 17vh), 176px);
+  font-size: clamp(40px, min(6.2vw, 10.5vh), 104px);
   line-height: 0.92;
   letter-spacing: -0.04em;
   margin-left: -0.03em;
@@ -52,7 +52,7 @@ main[data-ready='false'] {
     bottom: calc(var(--bottom) + 112px);
   }
   main[data-ready] > .shore h1 {
-    font-size: clamp(54px, min(17.6vw, 15vh), 150px);
+    font-size: clamp(40px, min(12vw, 10vh), 92px);
   }
   main[data-ready] > .shore h1 em {
     display: inline-block;
@@ -75,8 +75,15 @@ main[data-ready='false'] {
   main[data-ready='true'] > .shore .origin {
     animation: surfaceLine 2.6s ease 9.6s both;
   }
+  /* The name greets the visitor, then steps back and leaves the sea to them.
+     It stays in place, unseen, for screen readers and for focus. */
   main[data-ready='true'] > .shore h1 {
-    animation-delay: 0.9s;
+    animation: revealTitle 1.7s cubic-bezier(0.2, 0.6, 0.2, 1) 0.9s both, titleRest 3s ease 12s forwards;
+  }
+  @keyframes titleRest {
+    to {
+      opacity: 0;
+    }
   }
   @keyframes surfaceLine {
     from {
