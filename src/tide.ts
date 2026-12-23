@@ -15,6 +15,8 @@ export function tide(onFailure: () => void, onReady: () => void) {
     darkness = 0,
     quiet = 1,
     depth = 0,
+    // 0 on the water, 1 from about 600 m up in free glide.
+    up = 0,
     music = 0.62,
     sea = 0.55,
     details = 0.54
@@ -58,11 +60,14 @@ export function tide(onFailure: () => void, onReady: () => void) {
     const d = Math.min(1, Math.max(0, (depth - 0.26) / 0.39))
     filter.frequency.setTargetAtTime(15000 * Math.pow(0.045, d), ctx.currentTime, 0.26)
     fade(score, music * 0.76 * (1 - 0.77 * d))
-    fade(near, sea * 0.34 * (1 - 0.93 * d) * (1 - 0.23 * darkness))
-    fade(far, sea * 1.72 * (1 - 0.7 * d))
+    // Climbing, the lapping at your feet goes first, then the open sea softens
+    // and the wind of open air takes over.
+    const lapping = 1 - Math.min(1, up * 4)
+    fade(near, sea * 0.34 * (1 - 0.93 * d) * (1 - 0.23 * darkness) * lapping, 1.2)
+    fade(far, sea * 1.72 * (1 - 0.7 * d) * (1 - 0.6 * up), 1.2)
     fade(deep, sea * 3 * d)
     fade(drops, rain * sea * 2.7 * (1 - d), 1.5)
-    fade(breeze, wind * sea * 0.055 * (1 - d), 2)
+    fade(breeze, Math.max(wind * 0.055, 0.11 * up) * sea * (1 - d), 2)
     fade(fx, details)
     fade(volume, quiet, 2)
   }
@@ -334,7 +339,12 @@ export function tide(onFailure: () => void, onReady: () => void) {
       depth = v
       mix()
     },
-    flight() {},
+    flight(metres: number) {
+      const next = Math.min(1, Math.max(0, metres / 600))
+      if (Math.abs(next - up) < 0.004) return
+      up = next
+      mix()
+    },
     accent(_x: number) {},
     cue(kind: PaperCue, strength: number) {
       if (!stopped) cues?.cue(kind, strength)

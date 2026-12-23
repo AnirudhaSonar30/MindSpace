@@ -562,6 +562,8 @@ export function ocean(
     suspend(value: boolean) { suspended = value; sync() },
     slowSwell(value: SlowSwell) { rhythm = value },
     settle(value: boolean) { settling = value },
+    // Height of the eye above the sea, for sound.
+    height: () => camera.position.y,
     pause(value: boolean) {
       if (paused === value) return
       paused = value

@@ -383,6 +383,18 @@ export function Sanctuary() {
   // In stillness the weather settles by itself, slowly, and eases back after.
   useEffect(() => scene.current?.slowSwell(swell), [swell, ready])
   useEffect(() => scene.current?.settle(resting), [resting, ready])
+  // In free glide the sound follows the height: waves below, open air above.
+  useEffect(() => {
+    if (!gliding) {
+      audio.current?.flight(0)
+      return
+    }
+    const timer = window.setInterval(() => audio.current?.flight(scene.current?.height() ?? 0), 250)
+    return () => {
+      clearInterval(timer)
+      audio.current?.flight(0)
+    }
+  }, [gliding])
   useEffect(() => {
     hold.current = drifting && frozen
     // Stillness puts the controls away and stops the journey, but the sea keeps
