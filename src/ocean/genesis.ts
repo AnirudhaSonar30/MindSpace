@@ -28,13 +28,15 @@ export function years(t: number, held: number) {
   if (t <= WATERS) return t < 4.4 || !held ? Math.exp(track(t, ages.map(([a, b]) => [a, Math.log(b)]))) : waited
   return Math.exp(track(t, [[WATERS, Math.log(waited)], [LANDFALL, Math.log(2.6e8)], [11.8, Math.log(2.4e8)], [13.9, Math.log(2.2e8)], [16.2, Math.log(3.4e7)], [18, Math.log(2.2e6)], [19.6, Math.log(21000)], [20.8, Math.log(1100)], [21.7, Math.log(24)], [LENGTH, Math.log(0.4)]]))
 }
+// The same moment on the film's own clock, which starts after the space.
+const LAND = LANDFALL - SPACE
 export function genesis(seconds: number) {
   const t = seconds - SPACE
   const surge = smoothstep(t, 10.5, 12.6) * (1 - smoothstep(t, 14.6, 18))
   const settled = smoothstep(t, 13.2, 18.6)
   return {
     // Same scale as scrolling: .555 is the reef, 0 is the open air.
-    depth: track(t, [[8.32, 0], [8.75, 0.34], [9.2, 0.545], [10.2, 0.554], [11, 0.546], [11.8, 0.3], [12.5, 0]]),
+    depth: track(t, [[8.32, 0], [8.8, 0.34], [9.4, 0.545], [10.2, 0.554], [10.95, 0.546], [11.95, 0.3], [12.5, 0]]),
     form: Math.min(1, Math.max(0, (t - 11.1) / 5.9)),
     // Fair weather for the fall; dark sky with a gap of light for the rising.
     tempest: track(t, [[10.5, 0], [11.9, 1], [13.5, 1], [15.6, 0]]),
@@ -46,7 +48,7 @@ export function genesis(seconds: number) {
     settle: smoothstep(t, 18.7, 19.35),
     // Where the camera is, in metres from its resting place.
     x: -520 * (1 - settled),
-    y: t < 9 ? 1500 * Math.pow(Math.max(0, 1 - (t - LANDFALL) / (8.5 - LANDFALL)), 1.7) : 34 * track(t, [[12, 0], [14.4, 1], [15.4, 0.94], [18.7, 0]]),
+    y: t < 9 ? 1500 * Math.pow(Math.max(0, 1 - (t - LAND) / (8.5 - LAND)), 1.7) : 34 * track(t, [[12, 0], [14.4, 1], [15.4, 0.94], [18.7, 0]]),
     z: 640 * (1 - settled),
     pitch: t < 9 ? track(t, [[7, -0.52], [8.1, -0.34], [8.5, -0.16]]) : track(t, [[12.2, 0.03], [13.4, 0.05], [15.6, 0.045], [18.7, 0]]),
     turn: t < 9 ? 0 : -0.085 * (1 - settled),
