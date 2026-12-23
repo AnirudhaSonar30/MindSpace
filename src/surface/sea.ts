@@ -108,11 +108,13 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         vec2 screen=gl_FragCoord.xy/resolution;
         vec3 vn=(viewMatrix*vec4(slope.x,0.,slope.y,0.)).xyz;
         float stretch=.5+.5*smoothstep(0.,60.,dist);
-        vec2 bend=vec2(-vn.x*.30,-abs(vn.z)*.42-sigma*.10)*stretch;
+        // From high up the mirror image of a coast is small and close to the coast itself.
+        vec2 bend=vec2(-vn.x*.30,-abs(vn.z)*.42-sigma*.10)*stretch*(1.-.85*flight);
         vec4 m=vec4(0.);
         for(int i=0;i<4;i++){
-          float k=(float(i)+hash12(gl_FragCoord.xy))*.25-.5;
-          vec2 q=screen+bend+vec2(k*sigma*.06,k*sigma*.34);
+          // Seen from the air the roughness is large; an even spread blurs where a random one speckles.
+          float k=(float(i)+mix(hash12(gl_FragCoord.xy),.5,flight))*.25-.5;
+          vec2 q=screen+bend+vec2(k*sigma*.06,k*sigma*.34)*(1.-.85*flight);
           m+=texture2D(mirror,clamp(q,.001,.999))*.25;
         }
         above=mix(above,m.rgb/max(m.a,.001),m.a);
@@ -150,7 +152,12 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         float rough=s2+.0011;
         float lobe=exp(-dot(hs,hs)/(2.*rough))/(2.*PI*rough*hy*hy*hy*hy);
         float fh=.02+.98*pow(1.-max(dot(h,v),0.),5.);
-        col+=min(sunColour*shine*fh*lobe/(4.*max(nv,.12)),vec3(mix(22.,.55,night)))*mix(1.,.55,night);
+        vec3 glint=sunColour*shine*fh*lobe/(4.*max(nv,.12));
+        // From the air the path breaks into patches of wind-roughened water.
+        if(flight>0.)glint*=mix(1.,.25+1.5*vnoise(rest/vec2(260.,140.)+vec2(time*.02,0.))*vnoise(rest/55.-time*.05),flight);
+        // From the air, roll off softly instead of clipping, so the path never ends in a hard edge.
+        float cap=mix(22.,.55,night);
+        col+=mix(min(glint,vec3(cap)),glint/(1.+glint/cap),flight)*mix(1.,.55,night);
         // Small breaking crests, where the surface folds over itself.
         if(flight<1.||tempest>.01||ringing>.5){
           float fold=textureLod(move0,rest/bands.x,.5).w*.6+texture2D(move1,rest/bands.y).w*.4;

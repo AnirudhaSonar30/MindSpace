@@ -73,9 +73,10 @@ varying vec3 site, up;
 varying vec2 exposureField;
 varying vec2 photoUV, clipX;
 void main(){
-  // The reflected camera is below sea level. The submerged apron and
-  // vertical tile skirts must never occlude the reflected sky.
-  if(cameraPosition.y<0. && site.y<0.)discard;
+  // Rock under the sea is covered by the opaque water anyway. Drawn just
+  // below the surface it fights the waves for depth and speckles the shore;
+  // in the mirror it would hide the reflected sky.
+  if(site.y<0.)discard;
   // Complement the panorama in a narrow feathered band, including in the mirror.
   if(reveal<1. && .5+.5*clipX.x/clipX.y+.06*hash12(gl_FragCoord.xy)>=1.06*reveal)discard;
   int quadrant = (photoUV.x>=.5 ? 1 : 0)+(photoUV.y>=.5 ? 2 : 0);
@@ -162,8 +163,11 @@ void main(){
   vec3 colour = rock*(beam*direct+sky+bounce)/PI;
   colour *= mix(1.,clamp(.91+.3*direct,.91,1.15),cliff*(1.-night));
   float clearAir = (1.-rain)*(1.-night)*(1.-smoothstep(5000.,11000.,distanceToEye));
-  colour = throughAir(colour,ray,distanceToEye*mix(.3,.5,smoothstep(-.02,.15,sunDirection.y))*(1.-.4*clearAir));
-  colour = mix(colour,haze(ray),smoothstep(4200.,12000.,distanceToEye)*.12*(1.-night));
+  // At dawn and dusk the far air is the same cool scatter the sea uses at
+  // height, so low coasts fade into it instead of glowing as flat cut-outs.
+  vec3 air=mix(haze(ray),seaScatter()*.32,lowSun()*smoothstep(1200.,5000.,distanceToEye));
+  colour = mix(colour,air,1.-exp(-distanceToEye*mix(.3,.5,smoothstep(-.02,.15,sunDirection.y))*(1.-.4*clearAir)*fog));
+  colour = mix(colour,air,smoothstep(4200.,12000.,distanceToEye)*.12*(1.-night));
   gl_FragColor = vec4(colour,1.);
 }`
 
