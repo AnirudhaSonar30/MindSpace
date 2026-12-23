@@ -113,7 +113,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   let last = -1, lastTime = -1
   bloom.group.position.z = -10
   spiral.school.position.z = -3
-  school.group.position.z = -5
+  school.group.position.set(0, -0.7, -3)
   scene.add(bloom.group, school.group, ray.group, bed.group, pieces.group, grass.group)
   // Each animal is carried to where the long way meets it.
   const up = new THREE.Vector3(0, 1, 0), then = new THREE.Vector3()
@@ -258,7 +258,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       dust.update(seen('dust'), height)
       bed.update(depth, camera.position, dt, aspect)
       visitor.update(aspect, arrival(1, depth, 0.51, 0.55, 0.576, 0.615, 5))
-      school.update(arrival(6, seen('school'), 0.56, 0.605, 0.749, 0.79, 7))
+      school.update(arrival(6, seen('school'), 0.56, 0.605, 0.749, 0.79, 3))
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
       ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))
       pod.update(aspect, arrival(4, seen('pod'), 0.77, 0.81, 0.855, 0.92, 5))

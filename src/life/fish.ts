@@ -377,7 +377,7 @@ export function fish(
       for (const f of fish) {
         pose.position.copy(f.p)
         pose.rotation.set(
-          graze ? 0.54 + 0.23 * sin(t + f.phase) : -0.18 * sin(t * 0.87 + f.phase),
+          graze ? 0.16 + 0.12 * sin(t + f.phase) : -0.18 * sin(t * 0.87 + f.phase),
           f.heading,
           0.08 * sin(t + f.phase),
           'YXZ',
