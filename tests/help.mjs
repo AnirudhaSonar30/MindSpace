@@ -107,6 +107,9 @@ await suite(async (open) => {
   await check(menu)
   await menu.getByRole('button', { name: 'Atlas' }).click()
   await page.locator('.chart[open]').waitFor()
+  // The atlas fades in too: measure it once it has arrived.
+  await page.evaluate(() => Promise.all(document.querySelector('.chart')
+    .getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)))
   await geometry('Atlas', '.chart')
   await check(page.locator('.chart'))
   await page.keyboard.press('Escape')
