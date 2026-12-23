@@ -201,11 +201,12 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
     tell,
     // The same moment, complete: every tile of the sky painted.
     async whole(sky: Sky, pause?: Pause, share?: number) { tell(sky); dome_.draw(); await vapour.whole(sky.weather, light, pause, share) },
-    update(camera: THREE.PerspectiveCamera, sky: Sky, dt: number, haste = 1) {
+    update(camera: THREE.PerspectiveCamera, sky: Sky, dt: number, haste = 1, still = 0) {
       tell(sky)
       dome_.draw()
       if (dt > 0) vapour.update(sky.weather, light, dt, haste)
-      heaven.update(sky.stars, sky.starlight, time.value, Math.max(1, (renderer.getRenderTarget()?.height ?? innerHeight) / innerHeight), camera)
+      // A long stillness lets the eye adjust: the stars come up a little.
+      heaven.update(sky.stars, sky.starlight * (1 + 0.35 * still), time.value, Math.max(1, (renderer.getRenderTarget()?.height ?? innerHeight) / innerHeight), camera)
       const h = camera.position.y, blend = THREE.MathUtils.smoothstep(h, 60, 150)
       uniforms.seaHorizon.value.set(blend * h / camera.far, blend)
       rotation.extractRotation(camera.matrixWorld)

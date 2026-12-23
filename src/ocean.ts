@@ -333,7 +333,7 @@ export function ocean(
     calm += (Math.max(calmAt(settled), settling ? calm : 0) - calm) * (settling ? 1 - Math.exp(-dt / 4) : 1 - Math.exp(-dt / 9))
     above.water.uniforms.calm.value = calm
     if (birth < 0) above.field.storm.value = 1 - 0.3 * calm
-    above.prepare(sky, dt, haste * (1 - 0.6 * calm))
+    above.prepare(sky, dt, haste * (1 - 0.6 * calm), calm)
     deep.uniforms.shift.value.set(x, z - REEF_Z)
     marine.frame(d, aspect, dt, controls.yaw.value, h, {
       x: camera.position.x - x, y: camera.position.y + SEA, z: camera.position.z - z + REEF_Z,

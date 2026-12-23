@@ -44,10 +44,10 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
     waterNormal: (x, z, out) => field.slope(x, z, out).normalize(),
     ring: water.ring,
   }
-  function prepare(sky: Sky, dt: number, haste = 1) {
+  function prepare(sky: Sky, dt: number, haste = 1, still = 0) {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    weather.update(camera, sky, dt, haste)
+    weather.update(camera, sky, dt, haste, still)
     land?.follow(camera.position)
     if (land && crossing) land.group.visible = !crossing.active()
     field.draw(renderer)
