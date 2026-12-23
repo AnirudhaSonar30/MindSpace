@@ -374,6 +374,8 @@ export function Sanctuary() {
       window.removeEventListener('keydown', escapeOpening)
     }
   }, [forming])
+  // In stillness the weather settles by itself, slowly, and eases back after.
+  useEffect(() => scene.current?.settle(resting), [resting, ready])
   useEffect(() => {
     hold.current = drifting && frozen
     // Stillness puts the controls away and stops the journey, but the sea keeps

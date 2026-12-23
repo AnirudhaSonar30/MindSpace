@@ -38,6 +38,7 @@ async function pose(query: string) {
     drift: asked.get('drift')?.split(',').map(Number),
     place: asked.get('place')?.split(',').map(Number),
     lift: asked.has('lift') ? number('lift', 0) : undefined,
+    calm: asked.has('calm') ? number('calm', 0) : undefined,
   })
   document.documentElement.dataset.done = query
 }

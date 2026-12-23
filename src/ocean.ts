@@ -68,6 +68,11 @@ export function ocean(
   story.onEvent = onPaper
   above.things.add(sail.object, story.object)
   let next = 0, target = 0, diveReady = false, dark = false, haste = 1
+  // A long stillness lets the weather settle by itself: after half a minute the
+  // wind starts to drop, by two minutes the water is close to glass and the
+  // clouds drift slower. Any return to the controls lets it ease back gently.
+  let settling = false, settled = 0, calm = 0
+  const calmAt = (t: number) => Math.min(1, Math.max(0, (t - 30) / 90)) ** 1.3
   // Seconds since the picture appeared. Cloud shadow lifts during the first few.
   let since = paused ? 60 : 0
   let birth = onBirth && !paused ? 0 : -1
@@ -278,7 +283,11 @@ export function ocean(
     const d = depth.value, { x: w, y: h } = resolution, aspect = w / h, wet = d > 0.02
     // The reef travels with the visitor, wherever on the open sea they are.
     const { home } = above.weather.uniforms, x = controls.offset.x + home.value.x, z = home.value.y - controls.offset.y
-    above.prepare(sky, dt, haste)
+    settled = settling ? settled + dt : 0
+    calm += (Math.max(calmAt(settled), settling ? calm : 0) - calm) * (settling ? 1 - Math.exp(-dt / 4) : 1 - Math.exp(-dt / 9))
+    above.water.uniforms.calm.value = calm
+    if (birth < 0) above.field.storm.value = 1 - 0.3 * calm
+    above.prepare(sky, dt, haste * (1 - 0.6 * calm))
     deep.uniforms.shift.value.set(x, z - REEF_Z)
     marine.frame(d, aspect, dt, controls.yaw.value, h, {
       x: camera.position.x - x, y: camera.position.y + SEA, z: camera.position.z - z + REEF_Z,
@@ -463,7 +472,7 @@ export function ocean(
       }
     },
     // One exact moment, held still. Used by the studio page.
-    async pose(at: { depth: number; time: number; part?: Part; weather?: Weather['name']; turn?: number; drift?: number[]; yaw: number; birth?: number; place?: number[]; lift?: number }) {
+    async pose(at: { depth: number; time: number; part?: Part; weather?: Weather['name']; turn?: number; drift?: number[]; yaw: number; birth?: number; place?: number[]; lift?: number; calm?: number }) {
       await loading
       if (at.birth !== undefined && earth) {
         cancelAnimationFrame(frame)
@@ -489,6 +498,7 @@ export function ocean(
       // Studio: stand somewhere else on the sea, and as high as a glider can climb.
       if (at.place) controls.offset.set(at.place[0], at.place[1])
       if (at.lift !== undefined) controls.hover(at.lift)
+      if (at.calm !== undefined) { calm = at.calm; settling = at.calm > 0 }
       if (at.drift) above.weather.clouds.drift.fromArray(at.drift)
       await above.weather.whole(sky)
       for (let i = 0; i < 3; i++) render(0)
@@ -504,6 +514,7 @@ export function ocean(
     rain(value: boolean) { hours.rain(value || null); if (paused) still() },
     light(night: boolean) { if (dark !== night) { dark = night; hours.choose(night, paused) } if (paused) still() },
     suspend(value: boolean) { suspended = value; sync() },
+    settle(value: boolean) { settling = value },
     pause(value: boolean) {
       if (paused === value) return
       paused = value

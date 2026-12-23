@@ -21,13 +21,13 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
   const rings = Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, -99, 0))
   let cursor = 0, last = -99
   const uniforms = {
-    ...air, ...field.uniforms, deepView: { value: null as THREE.Texture | null }, glass: { value: 0 }, rings: { value: rings }, ringing: { value: 0 }, mirror: { value: mirror },
+    ...air, ...field.uniforms, deepView: { value: null as THREE.Texture | null }, glass: { value: 0 }, calm: { value: 0 }, rings: { value: rings }, ringing: { value: 0 }, mirror: { value: mirror },
     eye: { value: new THREE.Vector3() }, facing: { value: new THREE.Vector2(0, -1) }, spread: { value: 1 }, resolution: { value: new THREE.Vector2(1, 1) },
   }
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms,
     vertexShader: airGLSL + swellGLSL + ringGLSL + `
-      uniform vec3 eye;uniform vec2 facing;uniform float spread;uniform sampler2D move0,move1;uniform vec3 bands;
+      uniform vec3 eye;uniform vec2 facing;uniform float spread;uniform sampler2D move0,move1;uniform vec3 bands;uniform float calm;
       varying vec2 rest;varying vec3 world;
       void main(){
         // Rows grow with distance. One grid covers a boat's wake and the horizon.
@@ -38,11 +38,12 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         vec4 w=groundswell(rest,spacing*1.4);
         float lod=log2(max(1.,spacing*256./bands.x)),lod1=log2(max(1.,spacing*256./bands.y));
         vec3 m=textureLod(move0,rest/bands.x,lod).xyz+textureLod(move1,rest/bands.y,lod1).xyz*(1.-smoothstep(8.,30.,z));
+        m*=1.-.45*calm;
         world=vec3(rest.x,w.x+rippled(rest).x,rest.y)+m;
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader: airGLSL + swellGLSL + ringGLSL + `
-      uniform sampler2D move0,move1,slope0,slope1,slope2,mirror,deepView;uniform vec3 bands;uniform vec2 resolution;uniform float glass;
+      uniform sampler2D move0,move1,slope0,slope1,slope2,mirror,deepView;uniform vec3 bands;uniform vec2 resolution;uniform float glass,calm;
       varying vec2 rest;varying vec3 world;
       vec2 drops(vec2 p,float t){
         vec2 id=floor(p),o=vec2(0.);
@@ -60,9 +61,12 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         if(aloft>0.)a.xy=mix(a.xy,texture2D(slope0,mat2(.6,.8,-.8,.6)*rest/(bands.x*1.73)).xy,aloft)*(1.+.35*aloft);
         // Break the repeat of the smaller tiles with a rotated second reading.
         b.xy=mix(b.xy,texture2D(slope1,mat2(.8,.6,-.6,.8)*rest/(bands.y*1.37)).xy,.42)*1.12;
+        // A long stillness lets the wind drop: the big waves ease and the small ones go glassy.
+        float hush=1.-.5*calm;a.xy*=hush;a.z*=hush*hush;
         // Cat's paws: wind touches the surface unevenly, leaving smoother lanes.
         float gust=.50+.95*vnoise(rest/vec2(170.,61.)+vec2(time*.013,time*.034));
         gust*=.80+.40*vnoise(rest/vec2(23.,11.)+time*.05);
+        gust*=1.-.85*calm;
         vec2 slope=g.yz+a.xy+(b.xy+c.xy)*gust;
         vec3 ring=rippled(rest);slope+=ring.yz;
         if(rain>.01&&dist<26.){slope+=rain*.5*(drops(rest*3.1,time*1.3)+drops(rest*4.7+9.,time*1.6))*(1.-smoothstep(9.,26.,dist));}
