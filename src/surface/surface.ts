@@ -8,19 +8,26 @@ import type { SurfaceWorld } from './contract'
 import { compile, type Pause } from '../ocean/gentle'
 import type { Sky } from '../sky/clock'
 
+// Installed by the studio before creating its ocean. No terrain import here.
+export const studioSurface: {
+  attach?: (renderer: THREE.WebGLRenderer, air: Record<string, THREE.IUniform>, modest: boolean,
+    camera: THREE.PerspectiveCamera, things: THREE.Group) => { dispose(): void; active(): boolean }
+} = {}
+
 // The world above the water. One camera, one sun, one set of waves.
-export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, modest: boolean, pause: Pause = async () => {}) {
+export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, modest: boolean, pause: Pause = async () => {}, reveal?: THREE.IUniform<number>) {
   const camera = new THREE.PerspectiveCamera(46, 1, 0.15, 40000)
   camera.rotation.order = 'YXZ'
   const weather = air(renderer, time, modest), field = waves(time, pause)
   const reflection = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: modest ? 0 : 2 })
   const water = sea(weather.uniforms, field, reflection.texture, modest ? 130 : 230)
   const scene = new THREE.Scene(), things = new THREE.Group()
+  const crossing = studioSurface.attach?.(renderer, weather.uniforms, modest, camera, things)
   scene.add(things, water.mesh, weather.dome, weather.starfield)
   const finish = grade(modest)
   let width = 1, height = 1, disposed = false
   let land: Awaited<ReturnType<typeof panorama>> | undefined, form = 1
-  const ready = panorama(renderer, weather.uniforms, modest, pause).then((result) => {
+  const ready = panorama(renderer, weather.uniforms, modest, pause, reveal).then((result) => {
     if (disposed) return result.dispose()
     land = result
     land.form(form)
@@ -42,6 +49,7 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
     camera.updateMatrixWorld()
     weather.update(camera, sky, dt, haste)
     land?.follow(camera.position)
+    if (land && crossing) land.group.visible = !crossing.active()
     field.draw(renderer)
   }
   return {
@@ -93,6 +101,6 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
       finish.end(renderer, output, time.value, weather.uniforms.night.value, rain)
       renderer.setClearColor(0, 1)
     },
-    dispose() { disposed = true; land?.dispose(); weather.dispose(); field.dispose(); water.dispose(); finish.dispose(); reflection.dispose() },
+    dispose() { disposed = true; crossing?.dispose(); land?.dispose(); weather.dispose(); field.dispose(); water.dispose(); finish.dispose(); reflection.dispose() },
   }
 }

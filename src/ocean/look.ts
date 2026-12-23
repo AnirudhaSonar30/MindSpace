@@ -19,6 +19,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
     bank = { value: 0 },
     flight = { value: 0 }
   const offset = new THREE.Vector2()
+  let ceiling = HIGHEST
   let angle = 0,
     pitch = 0,
     targetPitch = 0,
@@ -232,8 +233,16 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
       center()
       release()
     },
+    get speed() { return speed },
+    mountains(loaded: boolean) {
+      ceiling = loaded ? Math.log(1900 / 2.1) / 1.45 : HIGHEST
+    },
+    returnToSea(x: number, z: number) {
+      offset.set(x, -z)
+      altitude = rise = speed = flight.value = 0
+    },
     lift(delta: number) {
-      rise = clamp(rise + delta, -0.45, HIGHEST)
+      rise = clamp(rise + delta, -0.45, ceiling)
     },
     // Studio only: already gliding, at this height, with nothing left to ease.
     hover(value: number) {
@@ -260,7 +269,7 @@ export function lookout(canvas: HTMLCanvasElement, paused: () => boolean) {
         cruise = clamp(cruise + dt * onward * 8, 0, FASTEST)
       }
       targetPitch = clamp(targetPitch + (dt * look * 0.48) / zoom, -0.235, 0.59)
-      rise = clamp(rise + dt * (pressed('e') - pressed('q')) * 1.27, -0.45, HIGHEST)
+      rise = clamp(rise + dt * (pressed('e') - pressed('q')) * 1.27, -0.45, ceiling)
       const target = angle + dx * 0.58
       bank.value = damp(bank.value, clamp((target - yaw.value) * 0.16, -0.051, 0.051), 3.5, dt)
       yaw.value = damp(yaw.value, target, active === null ? 3.35 : 7.2, dt)

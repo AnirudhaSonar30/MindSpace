@@ -19,6 +19,9 @@ import { narrator, caption, type Line } from './voice/voice'
 import '@fontsource/instrument-serif/latin-400.css'
 import '@fontsource/instrument-serif/latin-400-italic.css'
 
+const previewTerrain = new URLSearchParams(location.search).get('terrain') === '1'
+const useGlideEffect = previewTerrain ? useLayoutEffect : useEffect
+
 function travel(depth: number) {
   // The renderer controls easing, so native scrolling stays interruptible.
   window.scrollTo({
@@ -294,6 +297,7 @@ export function Sanctuary() {
                 }
               }
             : undefined,
+          previewTerrain,
         )
       } catch (error) {
         console.warn('Ocean renderer unavailable', error)
@@ -431,7 +435,7 @@ export function Sanctuary() {
     layers.current = { away, mix }
     if (target) return giveFocus(target)
   }, [gliding, drifting, atlas, mix])
-  useEffect(() => {
+  useGlideEffect(() => {
     scene.current?.glide(gliding)
     if (!gliding) return
     travel(0)
