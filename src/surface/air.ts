@@ -71,6 +71,39 @@ vec3 skyColour(vec3 d,float lod){
   }
   return c*(1.-k.a)+k.rgb;
 }
+// The visible sea ends on a circle at the camera's far distance. Its
+// elevation has sine -height/far. Use the same boundary on both meshes.
+uniform vec2 seaHorizon; // dip sine, altitude blend
+// At low sun the clear sky at grazing incidence is much brighter and
+// warmer than the photograph. Reserve that light for the solar bearing.
+float lowSun(){
+  return seaHorizon.y*smoothstep(-.16,-.065,sunAt.y)*(1.-smoothstep(.12,.36,sunAt.y));
+}
+vec3 seaScatter(){
+  return vec3(.54,.76,1.)*dot(skyLight,vec3(.21,.72,.07))/PI;
+}
+vec3 offshore(vec3 d,vec3 mist){
+  float y=d.y+seaHorizon.x;
+  float dusk=lowSun();
+  if(dusk>0.){
+    float toward=pow(max(0.,dot(d,sunAt)),32.);
+    vec3 cool=seaScatter();
+    vec3 glow=min(mist,4.*cool.b)*(.055+.35*toward);
+    mist=mix(mist,cool*.68+glow,dusk);
+  }
+  if(y<0.){
+    vec3 r=normalize(vec3(d.x,.004-.5*y,d.z));
+    vec3 reflected=skyColour(r,2.)*.86;
+    vec3 water=mix(reflected,seaScatter()*.32,dusk*.85);
+    float depth=smoothstep(0.,mix(.024,.006,dusk),-y);
+    return mix(mist,water,mix(.55,.92,dusk)*mix(1.,depth,seaHorizon.y));
+  }
+  // Lower the bottom of the picture, leaving the upper sky in place.
+  vec3 up=d;
+  up.y+=seaHorizon.x*(1.-smoothstep(0.,.42,y));
+  float veil=seaHorizon.y*(1.-smoothstep(0.,mix(.035,.008,dusk),y));
+  return mix(skyColour(normalize(up),0.),mist,veil);
+}
 // 1 in sunshine, 0 beneath a cloud. The visitor's own water is spared the small clouds.
 float sunshine(vec2 p){return mix(mix(cloudOpen(p),shadeHere,exp(-dot(p-home,p-home)/360000.)),1.,.75*photoMix);}
 vec3 ambient(vec3 n){return mix(groundLight,skyLight,n.y*.5+.5);}
@@ -95,7 +128,7 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
   skiesReady.then(() => { skiesShown = true }, () => {})
   const v3 = () => ({ value: new THREE.Vector3(0, 1, 0) }), c3 = () => ({ value: new THREE.Color() })
   const uniforms = {
-    time, night: { value: 0 }, rain: { value: 0 }, tempest: { value: 0 }, fog: { value: 0.00003 }, shadeHere: { value: 1 }, home: { value: new THREE.Vector2() },
+    time, seaHorizon: { value: new THREE.Vector2() }, night: { value: 0 }, rain: { value: 0 }, tempest: { value: 0 }, fog: { value: 0.00003 }, shadeHere: { value: 1 }, home: { value: new THREE.Vector2() },
     skyMap: dome_.skyMap, ...vapour.uniforms, ...heaven.uniforms,
     sunDirection: v3(), sunColour: c3(), skyLight: c3(), groundLight: c3(), sunAt: v3(), moonAt: v3(), sunFace: c3(), moonFace: c3(), moonMap: { value: moonMap }, photoA: { value: skies[3].map }, photoB: { value: skies[3].map }, photoMix: { value: 0 }, photoBlend: { value: 0 }, photoOwn: { value: 0 }, photoSun: { value: new THREE.Vector2() }, peakColour: c3(), sunWay: { value: 0 }, moonWay: { value: 0 }, moonGlow: { value: 0 },
   }
@@ -107,7 +140,7 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
     // grazing angle it mirrors the sky just above the horizon, veiled by haze.
     fragmentShader: airGLSL + `varying vec3 ray;void main(){
       vec3 d=normalize(ray);
-      vec3 c=d.y>=0.?skyColour(d,0.):mix(skyColour(normalize(vec3(d.x,-d.y*.5+.004,d.z)),2.)*.86,haze(d),.45);
+      vec3 c=d.y>=.42||(d.y>=0.&&seaHorizon.y==0.)?skyColour(d,0.):offshore(d,haze(d));
       gl_FragColor=vec4(min(c,vec3(24.)),1.);
     }`,
   })
@@ -173,6 +206,8 @@ export function air(renderer: THREE.WebGLRenderer, time: { value: number }, mode
       dome_.draw()
       if (dt > 0) vapour.update(sky.weather, light, dt, haste)
       heaven.update(sky.stars, sky.starlight, time.value, Math.max(1, (renderer.getRenderTarget()?.height ?? innerHeight) / innerHeight), camera)
+      const h = camera.position.y, blend = THREE.MathUtils.smoothstep(h, 60, 150)
+      uniforms.seaHorizon.value.set(blend * h / camera.far, blend)
       rotation.extractRotation(camera.matrixWorld)
       material.uniforms.unproject.value.copy(rotation).multiply(camera.projectionMatrixInverse)
     },
