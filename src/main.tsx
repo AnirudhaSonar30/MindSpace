@@ -247,15 +247,21 @@ export function Sanctuary() {
     function connect(restoring: boolean) {
       let lastCaption = -Infinity
       let count: ReturnType<typeof ages> | undefined
+      let captions: NodeListOf<HTMLParagraphElement> | undefined
+      let active = -1, zone = 0, deep = false, intro = 0
       try {
         scene.current = ocean(
           el,
           restoring || motion.matches,
           (value) => {
-            dive(value > 0.075)
-            setZone(nearestStop(value))
+            const next = nearestStop(value), share = Math.min(1, value / 0.075)
+            if (deep !== (value > 0.075)) { deep = value > 0.075; dive(deep) }
+            if (zone !== next) { zone = next; setZone(zone) }
             el.parentElement?.style.setProperty('--progress', String(railProgress(value)))
-            el.parentElement?.style.setProperty('--intro', String(Math.min(1, value / 0.075)))
+            if (intro !== share) {
+              intro = share
+              el.parentElement?.style.setProperty('--intro', String(share))
+            }
             position.current = value
             audio.current?.descend(value)
           },
@@ -269,20 +275,23 @@ export function Sanctuary() {
                   return
                 }
                 // The score runs on real seconds; the film is authored on a slower clock.
-                moment.current = [t / PACE, held]
+                moment.current[0] = t / PACE
+                moment.current[1] = held
                 audio.current?.follow(t / PACE, held)
                 const el = veil.current
                 if (!el) return
                 if (age.current) (count ??= ages(age.current))(years(t, held))
-                const caption = lines.find(line => t > line.from && t < line.to)?.text ?? ''
-                if (caption && announce.current && announce.current.textContent !== caption && t - lastCaption >= 2.6 * PACE) {
+                const next = lines.findIndex(line => t > line.from && t < line.to)
+                if (next === active) return
+                captions ??= el.querySelectorAll('p')
+                if (active >= 0) captions[active].dataset.on = 'false'
+                if (next >= 0) captions[next].dataset.on = 'true'
+                active = next
+                // Announce each line once, never in quick succession.
+                if (next >= 0 && announce.current && t - lastCaption >= 2.6 * PACE) {
                   lastCaption = t
-                  announce.current.textContent = caption
+                  announce.current.textContent = lines[next].text
                 }
-                Array.from(el.querySelectorAll('p')).forEach((p, i) => {
-                  const on = t > lines[i].from && t < lines[i].to
-                  if (p.dataset.on !== String(on)) p.dataset.on = String(on)
-                })
               }
             : undefined,
         )

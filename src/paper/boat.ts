@@ -29,21 +29,25 @@ export function paperVessel(world: SurfaceWorld) {
   const facets = Array.from({ length: position.count / 3 }, () => new THREE.Triangle())
   const sample = new THREE.Vector3(),
     nearest = new THREE.Vector3()
+  const bounds = facets.map(() => new THREE.Box3())
   function updateLayers() {
     facets.forEach(({ a, b, c }, i) => {
       a.fromBufferAttribute(position, i * 3)
       b.fromBufferAttribute(position, i * 3 + 1)
       c.fromBufferAttribute(position, i * 3 + 2)
+      bounds[i].makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c).expandByScalar(0.035)
     })
     facets.forEach((face, i) => {
       face.getMidpoint(sample)
       let extra = 0
-      for (const other of facets) {
-        if (other === face) continue
+      for (let k = 0; k < facets.length; k++) {
+        if (k === i || !bounds[k].containsPoint(sample)) continue
+        const other = facets[k]
         const distance = other.closestPointToPoint(sample, nearest).distanceTo(sample)
         extra += 1 - ease(distance, 0.001, 0.035)
       }
-      for (let j = 0; j < 3; j++) density.setX(3 * i + j, 1 - Math.pow(0.46, extra))
+      const opacity = 1 - Math.pow(0.46, extra)
+      for (let j = 0; j < 3; j++) density.setX(3 * i + j, opacity)
     })
     density.needsUpdate = true
   }

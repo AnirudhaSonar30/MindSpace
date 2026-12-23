@@ -287,7 +287,8 @@ nav:after {
   pointer-events: none;
 }
 nav:after {
-  height: calc(var(--progress) * 5 * var(--gap));
+  transform-origin: top;
+  transform: scaleY(var(--progress));
   background: #fffa;
 }
 nav button {

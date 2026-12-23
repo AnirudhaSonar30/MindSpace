@@ -12,7 +12,7 @@ import type { Sky } from '../sky/clock'
 export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, modest: boolean, pause: Pause = async () => {}) {
   const camera = new THREE.PerspectiveCamera(46, 1, 0.15, 40000)
   camera.rotation.order = 'YXZ'
-  const weather = air(renderer, time, modest), field = waves(time)
+  const weather = air(renderer, time, modest), field = waves(time, pause)
   const reflection = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: modest ? 0 : 2 })
   const water = sea(weather.uniforms, field, reflection.texture, modest ? 130 : 230)
   const scene = new THREE.Scene(), things = new THREE.Group()
@@ -44,7 +44,7 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
     field.draw(renderer)
   }
   return {
-    precompile: () => Promise.all([compile(renderer, scene, camera), compile(renderer, things, mirrored), field.precompile(renderer), finish.precompile(renderer)]),
+    precompile: () => Promise.all([field.ready, compile(renderer, scene, camera), compile(renderer, things, mirrored), field.precompile(renderer), finish.precompile(renderer)]),
     world, things, scene, weather, mirrorLevel, water, ready, field, finish,
     // The solid range is fetched only when the opening will be shown.
     solid: () => land?.solid(pause) ?? Promise.resolve(),

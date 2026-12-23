@@ -208,20 +208,20 @@ export function ocean(
       'YXZ',
     )
   }
-  function render(dt: number) {
+  function render(dt: number, now = birth >= 0 ? genesis(birth) : undefined) {
     if (!ready) return
     since += birth < 0 ? dt : 0
     controls.update(dt)
     if (dt > 0) {
       const { x, y, z } = sky.sun
-      if (birth >= 0) hours.rise(genesis(birth).sun)
+      if (now) hours.rise(now.sun)
       hours.update(dt)
       // When the hours fly, the sky is repainted faster to keep up with them.
       // Under the storm the clouds are hardly seen, so they need not keep up.
       const hidden = birth >= 0 ? above.weather.uniforms.tempest.value : 0
       haste = damp(haste, 1 + (1 - hidden) * Math.min(birth >= 0 ? 3.4 : 2.2, (Math.hypot(sky.sun.x - x, sky.sun.y - y, sky.sun.z - z) / dt) * 9), 3, dt)
     }
-    const now = birth >= 0 ? genesis(birth) : undefined, aspect = resolution.x / resolution.y
+    const aspect = resolution.x / resolution.y
     zoom = now?.zoom ?? 0
     if (earth && now) {
       idle += dt
@@ -402,17 +402,19 @@ export function ocean(
       measure(elapsed)
       time.value += dt
       const previous = depth.value
+      let pose
       if (birth >= 0 && ready) {
         birth += dt * PACE
         if (birth >= LENGTH) finishBirth()
         else {
-          depth.value = genesis(birth).depth
+          pose = genesis(birth)
+          depth.value = pose.depth
           if (!dived && depth.value > 0.47) { dived = true; marine.awake() }
           onBirth?.(birth, held)
         }
       } else depth.value = ride.advance(previous, available(), dt)
       if (previous !== depth.value && birth < 0) onDepth(depth.value)
-      render(dt)
+      render(dt, pose)
       last = now
     }
     frame = requestAnimationFrame(draw)

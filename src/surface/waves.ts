@@ -1,4 +1,4 @@
-import { compile } from '../ocean/gentle'
+import { compile, type Pause } from '../ocean/gentle'
 import * as THREE from 'three'
 
 // Long swell is a short list of travelling waves. The same numbers run on the
@@ -39,38 +39,50 @@ function gaussian(seed: number) {
   const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296 }
   return () => Math.sqrt(-2 * Math.log(r())) * Math.cos(2 * Math.PI * r())
 }
-function spectrum() {
-  const data = new Float32Array(N * 3 * N * 4)
-  bands.forEach((band, b) => {
+async function spectrum(data: Float32Array, pause: Pause) {
+  for (const [b, band] of bands.entries()) {
     const g = gaussian(90210 + b * 77), h = new Float32Array(N * N * 2), dk = (2 * Math.PI) / band.size
+    // Skip rows and columns outside the shortest wavelength. Keep the
+    // original traversal order so accepted waves draw the same random values.
+    const extent = Math.min(N / 2 - 2, Math.ceil(band.size / band.high))
     let variance = 0
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const n = i < N / 2 ? i : i - N, m = j < N / 2 ? j : j - N
-      const kx = n * dk, kz = m * dk, k = Math.hypot(kx, kz), q = (j * N + i) * 2
-      const length = k ? (2 * Math.PI) / k : 1e9
-      if (length > band.low || length < band.high || Math.max(Math.abs(n), Math.abs(m)) > N / 2 - 2) continue
-      // Waves mostly run with the wind, towards the shore and slightly across.
-      const aim = (kx * 0.31 + kz * 0.95) / k
-      const spread = 0.12 + 0.88 * Math.max(0, aim) ** 2 + 0.05 * Math.max(0, -aim)
-      const p = Math.sqrt(k ** -4 * spread)
-      h[q] = g() * p; h[q + 1] = g() * p
-      variance += (h[q] ** 2 + h[q + 1] ** 2) * k * k
+    for (let j = 0; j < N; j++) {
+      if (j % 16 === 0) await pause()
+      for (let i = 0; i < N; i++) {
+        const n = i < N / 2 ? i : i - N, m = j < N / 2 ? j : j - N
+        if (Math.abs(n) > extent || Math.abs(m) > extent) continue
+        const kx = n * dk, kz = m * dk, k = Math.hypot(kx, kz), q = (j * N + i) * 2
+        const length = k ? (2 * Math.PI) / k : 1e9
+        if (length > band.low || length < band.high) continue
+        // Waves mostly run with the wind, towards the shore and slightly across.
+        const aim = (kx * 0.31 + kz * 0.95) / k
+        const spread = 0.12 + 0.88 * Math.max(0, aim) ** 2 + 0.05 * Math.max(0, -aim)
+        const p = Math.sqrt(k ** -4 * spread)
+        h[q] = g() * p; h[q + 1] = g() * p
+        variance += (h[q] ** 2 + h[q + 1] ** 2) * k * k
+      }
     }
     const scale = band.slope / Math.sqrt(2 * variance)
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const q = (j * N + i) * 2, r = (((N - j) % N) * N + ((N - i) % N)) * 2
-      data.set([h[q] * scale, h[q + 1] * scale, h[r] * scale, -h[r + 1] * scale], (j * N * 3 + b * N + i) * 4)
+    for (let j = 0; j < N; j++) {
+      if (j % 16 === 0) await pause()
+      for (let i = 0; i < N; i++) {
+        const q = (j * N + i) * 2, r = (((N - j) % N) * N + ((N - i) % N)) * 2
+        const offset = (j * N * 3 + b * N + i) * 4
+        data[offset] = h[q] * scale
+        data[offset + 1] = h[q + 1] * scale
+        data[offset + 2] = h[r] * scale
+        data[offset + 3] = -h[r + 1] * scale
+      }
     }
-  })
-  const map = new THREE.DataTexture(data, N * 3, N, THREE.RGBAFormat, THREE.FloatType)
-  map.needsUpdate = true
-  return map
+  }
 }
-export function waves(time: { value: number }) {
+export function waves(time: { value: number }, pause: Pause) {
   const vertexShader = 'void main(){gl_Position=vec4(position.xy,0.,1.);}'
   const work = () => new THREE.WebGLRenderTarget(N * 3, N, { count: 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false })
   const ping = [work(), work()]
-  const initial = spectrum()
+  const data = new Float32Array(N * 3 * N * 4)
+  const initial = new THREE.DataTexture(data, N * 3, N, THREE.RGBAFormat, THREE.FloatType)
+  const ready = spectrum(data, pause).then(() => { initial.needsUpdate = true })
   const sizes = { value: new THREE.Vector3(...bandSizes) }
   const evolve = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader, depthTest: false, depthWrite: false, uniforms: { initial: { value: initial }, time, sizes },
@@ -143,7 +155,7 @@ export function waves(time: { value: number }) {
     precompile(renderer: THREE.WebGLRenderer) {
       return Promise.all([evolve, pass, finish].map(material => compile(renderer, new THREE.Mesh(quad.geometry, material), camera)))
     },
-    uniforms, storm,
+    ready, uniforms, storm,
     height(x: number, z: number) {
       let y = 0
       for (const s of swell) { const p = s.x * x + s.z * z + phase(s); y += s.a * (Math.sin(p) - 0.16 * Math.cos(2 * p)) }
