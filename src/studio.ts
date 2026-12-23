@@ -6,6 +6,7 @@ import { baitball } from './ocean/baitball'
 import { specimens, vertex } from './life/fish'
 import { skin } from './life/skin'
 
+import { studioSurface } from './surface/surface'
 import { ocean } from './ocean'
 import type { Part, Weather } from './sky/clock'
 
@@ -15,6 +16,23 @@ import type { Part, Weather } from './sky/clock'
 const params = new URLSearchParams(location.search)
 const life = params.get('life')
 const opening = !life && params.has('birth')
+let crossing: ((enabled: boolean) => Promise<void>) | undefined
+if (!life && !opening && params.get('terrain') === '1') {
+  studioSurface.attach = (renderer, air, modest, camera, things) => {
+    let tiles: ReturnType<typeof import('./surface/terrain').terrain> | undefined
+    crossing = async enabled => {
+      if (!tiles) {
+        const { terrain } = await import('./surface/terrain')
+        tiles = terrain(renderer, air, modest)
+        things.add(tiles.group)
+      }
+      tiles.group.visible = false
+      await tiles.update(camera)
+      tiles.group.visible = enabled
+    }
+    return { active: () => !!tiles?.group.visible, dispose: () => tiles?.dispose() }
+  }
+}
 const scene = ocean(
   document.querySelector('canvas')!,
   !opening,
@@ -27,11 +45,12 @@ async function pose(query: string) {
   const asked = new URLSearchParams(query),
     number = (key: string, or: number) => Number(asked.get(key) ?? or),
     word = (key: string) => asked.get(key) ?? undefined
-  await scene.pose({
+  const terrainPose = crossing && asked.get('terrain') !== '0'
+  const at = {
     birth: opening ? number('birth', 0) : undefined,
     depth: number('depth', 0),
     time: number('time', 12),
-    yaw: number('yaw', 0),
+    yaw: number('yaw', 0) * (terrainPose ? Math.PI / 180 : 1),
     part: (word('part') ?? (asked.get('night') === '1' ? 'midnight' : undefined)) as Part,
     weather: word('weather') as Weather['name'],
     turn: asked.has('turn') ? number('turn', 0.35) : undefined,
@@ -39,7 +58,14 @@ async function pose(query: string) {
     place: asked.get('place')?.split(',').map(Number),
     lift: asked.has('lift') ? number('lift', 0) : undefined,
     calm: asked.has('calm') ? number('calm', 0) : undefined,
-  })
+  }
+  // Ocean stores forward travel as positive, studio terrain takes scene x,z.
+  if (terrainPose && at.place) at.place[1] *= -1
+  await scene.pose(at)
+  if (crossing) {
+    await crossing(!!terrainPose && (!!at.lift || !!at.place))
+    await scene.pose(at)
+  }
   document.documentElement.dataset.done = query
 }
 Object.assign(window, { pose, scene })

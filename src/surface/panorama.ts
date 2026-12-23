@@ -62,7 +62,7 @@ float heave(vec2 p,out float climb){
   climb=30.*t*t*(1.-t)*(1.-t)/1.875;
   return t*t*t*(t*(t*6.-15.)+10.);
 }`
-export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string, THREE.IUniform>, modest: boolean, pause: Pause) {
+export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string, THREE.IUniform>, modest: boolean, pause: Pause, reveal?: THREE.IUniform<number>) {
   const base = import.meta.env.BASE_URL + 'range/', name = modest ? '-small' : ''
   // One channel each, except the colour. This saves a good deal of graphics memory.
   const grey = { format: THREE.RedFormat as THREE.AnyPixelFormat }
@@ -72,7 +72,7 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
   ])
   for (const map of maps) await feed(renderer, map, pause)
   const [colour, light_, form_, sky, far] = maps
-  const uniforms = { ...air, rockColour: { value: colour }, rockLight: { value: light_ }, rockForm: { value: form_ }, skyShare: { value: sky }, farness: { value: far }, mirrored: { value: 0 }, nearer: { value: 0 }, forming: { value: 1 }, green: { value: 1 }, settle: { value: 0 } }
+  const uniforms = { ...air, ...(reveal ? { reveal } : {}), rockColour: { value: colour }, rockLight: { value: light_ }, rockForm: { value: form_ }, skyShare: { value: sky }, farness: { value: far }, mirrored: { value: 0 }, nearer: { value: 0 }, forming: { value: 1 }, green: { value: 1 }, settle: { value: 0 } }
   // A curved screen at the distance of the shore.
   const COLUMNS = 160, R = 5200, points: number[] = [], index: number[] = []
   for (let i = 0; i <= COLUMNS; i++) {
@@ -86,9 +86,11 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
   const still = new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide, blending: THREE.NoBlending,
     // Behind the solid model during the hand-over, but still in front of the sky.
-    vertexShader: 'uniform float settle;varying vec3 world,seen;void main(){world=position;vec4 w=modelMatrix*vec4(position,1.);seen=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;if(settle<1.)gl_Position.z=gl_Position.w*.999998;}',
+    vertexShader: `uniform float settle;varying vec3 world,seen;${reveal ? 'varying vec2 clipX;' : ''}void main(){world=position;vec4 w=modelMatrix*vec4(position,1.);seen=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;${reveal ? 'clipX=gl_Position.xw;' : ''}if(settle<1.)gl_Position.z=gl_Position.w*.999998;}`,
     fragmentShader: airGLSL + light + `varying vec3 world,seen;uniform float nearer;
+      ${reveal ? 'uniform float reveal; varying vec2 clipX;' : ''}
       void main(){
+        ${reveal ? 'if(reveal>0. && .5+.5*clipX.x/clipX.y+.06*hash12(gl_FragCoord.xy)<1.06*reveal)discard;' : ''}
         vec2 st=place(world);vec3 ray=normalize(world-vec3(0.,${EYE},0.));float away;
         vec4 c=lit(st,ray,0.,away);
         // The picture ends in open sea on either side. The land runs down into the
@@ -250,6 +252,7 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
     // flies towards it, up to APPROACH metres, and otherwise keeps its distance,
     // so the picture is never seen from the side or from behind.
     follow(eye: THREE.Vector3) {
+      if (reveal) group.visible = reveal.value < 1
       // While the solid range rises in the opening, it stays where it was baked.
       if (solids.some((s) => s.visible)) { group.position.set(0, 0, 0); uniforms.nearer.value = 0; return }
       const a = THREE.MathUtils.clamp(-eye.z, 0, APPROACH)

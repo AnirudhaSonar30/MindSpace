@@ -33,6 +33,7 @@ export function ocean(
   onPaper: (kind: PaperCue, strength: number) => void,
   // Present when the opening should play. Receives its clock, then -1 at the end.
   onBirth?: (seconds: number, held: number) => void,
+  mountains = false,
 ) {
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true })
   if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) {
@@ -49,13 +50,48 @@ export function ocean(
   const time = { value: 12 }, depth = { value: 0 }
   const resolution = new THREE.Vector2()
   let ready = false, disposed = false
-  const pause = patience(() => !disposed, modest ? 4 : 6), above = surface(renderer, time, modest, pause)
+  const reveal = mountains ? { value: 0 } : undefined
+  const pause = patience(() => !disposed, modest ? 4 : 6), above = surface(renderer, time, modest, pause, reveal)
   const { camera, light } = above.world
   const { night } = light
   // One clock moves the sun, the moon, the stars and the weather.
   const hours = clock(1 + Math.floor(Math.random() * 1e9)), sky = hours.sky
   let suspended = false
   const controls = lookout(canvas, () => paused || suspended)
+  let flight: ReturnType<typeof import('./surface/terrain').crossing> | undefined
+  // Preview only. One mesh per resident tile, including hidden fallback parents.
+  if (reveal) Object.defineProperty(canvas, 'crossing', {
+    configurable: true,
+    get() {
+      const { x, y, z } = camera.position
+      const tiles = []
+      for (const group of above.things.children) for (const mesh of group.children) {
+        if (!(mesh instanceof THREE.Mesh) || mesh.material.uniforms?.reveal !== reveal || !mesh.material.uniforms.refined) continue
+        const p = mesh.geometry.getAttribute('position')
+        tiles.push({ x: p.getX(0), z: p.getZ(0), step: p.getX(1) - p.getX(0),
+          height: (i: number) => p.getY(i), mask: mesh.visible ? mesh.material.uniforms.refined.value.toArray() : null })
+      }
+      return { x, y, z, modest, speed: controls.speed, yaw: controls.yaw.value, tiles }
+    },
+  })
+  let glideGeneration = 0
+  function glide(enabled: boolean) {
+    controls.glide(enabled)
+    if (!reveal) return
+    const generation = ++glideGeneration
+    if (!enabled) {
+      if (!flight) return
+      flight.exit()
+      flight = undefined
+      // Exit runs before paint. A paused glide has no next animation frame.
+      if (ready && !disposed) render(0)
+      return
+    }
+    void import('./surface/terrain').then(({ crossing }) => {
+      if (disposed || generation !== glideGeneration || flight) return
+      flight = crossing(renderer, above, modest, controls, reveal)
+    }).catch(error => console.warn('Mountain preview unavailable', error))
+  }
   const ride = passage(), wake = wakeField()
   const deep = water(time, depth, above.weather.uniforms, above.weather.light, above.field, modest)
   const optics = lens(wake, depth, night, deep.line)
@@ -266,6 +302,7 @@ export function ocean(
     const dry = depth.value < 0.575
     if (dry) {
       aimCamera(dt)
+      flight?.advance(dt)
       if (now) {
         camera.position.x += now.x
         camera.position.y += now.y
@@ -517,7 +554,7 @@ export function ocean(
     steer(value: number) { story.steer(value); if (paused) render(0) },
     trace(u: number, v: number, tap: boolean) { if (!paused) touchWater(u, v, tap) },
     center: controls.center,
-    glide: controls.glide,
+    glide,
     lift: controls.lift,
     sky, weather: above.weather, renderer,
     rain(value: boolean) { hours.rain(value || null); if (paused) still() },
@@ -539,12 +576,14 @@ export function ocean(
     },
     dispose() {
       disposed = true
+      if (reveal) Reflect.deleteProperty(canvas, 'crossing')
       canvas.removeAttribute('aria-busy')
       cancelAnimationFrame(frame)
       canvas.removeEventListener('click', touch)
       canvas.removeEventListener('pointermove', look)
       window.removeEventListener('resize', resize)
       document.removeEventListener('visibilitychange', sync)
+      flight?.exit()
       earth?.dispose()
       for (const part of [controls, above, sail, story, optics, wake, marine, deep, peek, renderer]) part.dispose()
     },
