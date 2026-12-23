@@ -200,7 +200,7 @@ export function ocean(
     const flying = 2.1 * Math.exp(controls.altitude * 1.45)
     camera.position.set(x, standing * (1 - fly) + flying * fly + swellHeight * (0.82 - 0.4 * Math.min(1, fly * controls.altitude)) * (1 - smoothstep(depth.value, 0.45, 0.56)), z)
     const perScreen = 2 * Math.tan((camera.fov * Math.PI) / 360)
-    const home = 0.045 + 0.012 * tall + 0.05 * settle
+    const home = 0.1 + 0.012 * tall + 0.05 * settle
     camera.rotation.set(
       home * (1 - fly) - Math.atan((controls.pitch + 0.028 * gaze.y + controls.altitude * 0.1 * fly) * perScreen) + way.pitch + 0.005 * Math.sin(time.value * 0.61),
       controls.yaw.value + (0.16 + 0.12 * tall) * (1 - fly) - 0.05 * gaze.x + 0.006 * Math.sin(0.18 * time.value),

@@ -38,7 +38,7 @@ vec4 lit(vec2 st,vec3 ray,float wet,out float away){
   n=normalize(-n*form.x+vec3(0.,form.y,0.)+out_*sqrt(max(.0004,1.-dot(form,form))));
   float sunlit=past(sunWay-moment(st,0.))*past(moment(st,3.)-sunWay)*(1.-past(sunWay-moment(st,1.))*past(moment(st,2.)-sunWay));
   float moonlit=past(moonWay-moment(st,4.))*past(moment(st,5.)-moonWay);
-  float shine=sunshine(ground),direct=max(0.,dot(n,sunDirection))*mix(sunlit,moonlit,step(.5,night))*shine;
+  float shine=mix(.5,1.,sunshine(ground)),direct=max(0.,dot(n,sunDirection))*mix(sunlit,moonlit,step(.5,night))*shine;
   // The summits stand in sunlight before it reaches the sea, and after it has left.
   vec3 beam=mix(sunColour,peakColour,clamp(high/1300.,0.,1.)*step(night,.5));
   vec3 rock=a.rgb*vec3(.95,.88,.78)*mix(1.,.42,wet);

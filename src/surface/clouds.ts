@@ -19,11 +19,11 @@ const REACH = 30
 export const cloudPlaceGLSL = /* glsl */ `
 vec2 cloudPlace(vec3 d){
   float a=atan(d.x,-d.z)/3.14159265,e=clamp((asin(clamp(d.y,-1.,1.))+.0087)/1.5795,0.,1.),b=abs(a);
-  return vec2(.5+.5*sign(a)*b*1.8/(1.+.8*b),e*2.2/(1.+1.2*e));
+  return vec2(.5+.5*sign(a)*b*1.8/(1.+.8*b),e*1.6/(1.+.6*e));
 }`
 const unplace = /* glsl */ `
 vec3 placeOf(vec2 st){
-  float a=st.x*2.-1.,b=abs(a),az=sign(a)*b/(1.8-.8*b)*3.14159265,e=st.y/(2.2-1.2*st.y)*1.5795-.0087;
+  float a=st.x*2.-1.,b=abs(a),az=sign(a)*b/(1.8-.8*b)*3.14159265,e=st.y/(1.6-.6*st.y)*1.5795-.0087;
   return vec3(sin(az)*cos(e),sin(e),-cos(az)*cos(e));
 }`
 export const cloudGLSL = cloudPlaceGLSL + /* glsl */ `
@@ -53,7 +53,7 @@ vec4 cloudsAt(vec3 d,float lod){
     if(k.a>.002&&k.a<.995){
       vec2 w=(q-cloudWind)*3.2;
       float n=cloudNoise(w)*.45+cloudNoise(w*2.3+7.1)*.3+cloudNoise(w*5.1+3.7)*.25;
-      float e=clamp((k.a-n*.38)/(1.-n*.38),0.,1.);
+      float e=clamp((k.a-n*.44)/(1.-n*.44),0.,1.);
       e=mix(e,e*e*(3.-2.*e),.6);
       k*=e/k.a;
     }
@@ -115,13 +115,13 @@ vec4 weatherAt(vec2 q){return textureLod(weatherMap,q/58.,0.);}
 // Thickness of cloud before its edges are worn away.
 float heap(vec3 p,float h,vec4 w){
   // Fair weather gathers into islands with open sky between. Grey weather closes.
-  float gather=lift(w.r,.30,.72),want=clamp(cumulus*(.84+.95*gather)+(gather-.5)*.22*(1.-grey),0.,1.);
+  float gather=lift(w.r,.30,.72),want=clamp(cumulus*(1.48+.5*gather)+(gather-.5)*.22*(1.-grey),0.,1.);
   want=mix(want,.80+.20*gather,smoothstep(.30,.95,grey));
   float top=mix(mix(.30,1.,lift(w.g,.34,.68))*(.42+.75*want),.40+.34*w.g,grey);
   // A flat foot where the air condenses, and above it rounded heads that narrow
   // as they climb, so only the strongest cells tower.
   float rel=h/max(top,.05),shape=lift(h,0.,.045)*(1.-smoothstep(.82,1.,rel));
-  float n=textureLod(puffs,(p+vec3(0.,turnover,0.))/vec3(3.6,3.1,3.6),0.).r;
+  float n=textureLod(puffs,(p+vec3(0.,turnover,0.))/vec3(2.3,2.2,2.3),0.).r;
   return lift(n*shape-.42*rel*rel,1.-want,1.)*want;
 }
 float cloud(vec3 p,float h,vec4 w,float fine){
@@ -132,7 +132,7 @@ float cloud(vec3 p,float h,vec4 w,float fine){
   // Torn downwards at the foot, rounded like cauliflower above.
   wear=mix(1.-wear,wear,clamp(h*7.,0.,1.));
   wear=1.-wear;
-  d=lift(d,wear*.62*fine*(1.-.45*grey),1.);
+  d=lift(d,wear*.66*fine*(1.-.45*grey),1.);
   return d*(.35+.65*smoothstep(0.,.30,d));
 }`
 const lit = throughGLSL + skyMapGLSL + unplace + vapour + /* glsl */ `
@@ -192,7 +192,7 @@ void main(){
       // Skylight comes down from above, so hollows and flat undersides stay blue and dim.
       float over=heap(p+vec3(0.,.16,0.),h+.16/slab.y,w)*.22+heap(p+vec3(0.,.48,0.),h+.48/slab.y,w)*.46;
       float up=clamp(h*1.35,0.,1.),roof=exp(-over*thick*mix(.20,.09,grey));
-      vec3 all=sunny*light*1.6+(skyAbove*mix(.20,1.,roof)*mix(.62,1.,up)+seaBelow*(1.-up)*.55)*.3183*.66;
+      vec3 all=sunny*light*1.6+(skyAbove*mix(.20,1.,roof)*mix(.62,1.,up)+seaBelow*(1.-up)*.55)*.3183*.86;
       float keep=exp(-sigma*ds);
       sum+=all*T*(1.-keep);far+=t*T*(1.-keep);weight+=T*(1.-keep);T*=keep;
       t+=ds;
@@ -319,7 +319,7 @@ export function clouds(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof atm
   }
   function weather(w: Weather, light: Daylight) {
     shared.cumulus.value = w.cumulus; shared.high.value = w.high; shared.grey.value = w.grey
-    shared.slab.value.set(1.45 - 0.5 * w.grey, 3.1)
+    shared.slab.value.set(2.3 - 1.3 * w.grey, 2.2)
     shared.key.value.copy(light.keyFrom)
     shared.drift.value.copy(drift)
   }
