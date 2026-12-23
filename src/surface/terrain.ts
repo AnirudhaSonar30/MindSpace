@@ -155,7 +155,10 @@ void main(){
   vec3 rock = a*vec3(.95,.88,.78);
   rock = mix(rock,dot(rock,weights)*vec3(.86,1.,1.16),night*.72);
 
+  // A high sun flattens form, so at noon gullies keep more of their shade.
+  float noon = smoothstep(.3,.7,sunDirection.y);
   float open = mix(.19,1.,exposureField.y*exposureField.y)*(.85+.15*n.y);
+  open = pow(open,1.+.6*noon);
   open *= 1.-.32*smoothstep(.23,.65,sunDirection.y)*(1.-exposureField.y);
   float shine = mix(.5,1.,sunshine(site.xz));
   vec3 beam = mix(sunColour,peakColour,clamp(site.y/1300.,0.,1.)*step(night,.5));
@@ -164,7 +167,8 @@ void main(){
   sky *= mix(vec3(1.),vec3(1.32,1.04,.79),cliff*(1.-night));
   vec3 bounce = beam*.050*open*shine;
   // Wrap direct light and temper it on already sunlit pale faces.
-  float direct = max(0.,(dot(n,sunDirection)+.28)/1.28)*shine*mix(.72,.36,smoothstep(.14,.65,value));
+  float wrap = mix(.28,.06,noon);
+  float direct = max(0.,(dot(n,sunDirection)+wrap)/(1.+wrap))*shine*mix(.72,mix(.36,.52,noon),smoothstep(.14,.65,value));
   direct *= exposureField.x;
   vec3 colour = rock*(beam*direct+sky+bounce)/PI;
   colour *= mix(1.,clamp(.91+.3*direct,.91,1.15),cliff*(1.-night));
@@ -172,7 +176,7 @@ void main(){
   // At dawn and dusk the far air is the same cool scatter the sea uses at
   // height, so low coasts fade into it instead of glowing as flat cut-outs.
   vec3 air=mix(haze(ray),seaScatter()*.32,lowSun()*smoothstep(1200.,5000.,distanceToEye));
-  colour = mix(colour,air,1.-exp(-distanceToEye*mix(.3,.5,smoothstep(-.02,.15,sunDirection.y))*(1.-.4*clearAir)*fog));
+  colour = mix(colour,air,1.-exp(-distanceToEye*mix(.3,.5,smoothstep(-.02,.15,sunDirection.y))*(1.-.4*clearAir)*(1.-.3*noon)*fog));
   colour = mix(colour,air,smoothstep(4200.,12000.,distanceToEye)*.12*(1.-night));
   gl_FragColor = vec4(colour,1.);
 }`
