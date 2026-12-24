@@ -178,8 +178,19 @@ export function Sanctuary() {
     if (help || writing || forming || still) return
     const key = (['bay', 'waterline', 'terraces', 'shoal', 'drifters'] as const)[zone]
     if (!key || heard.current.has(key)) return
-    heard.current.add(key)
-    void voice.current?.say(('dive-' + key) as Line, true)
+    // A place speaks once the visitor has stayed a moment, and never over another
+    // line: passing straight through stays quiet, and a line always finishes.
+    let wait: ReturnType<typeof setTimeout>
+    const speak = () => {
+      if (voice.current?.speaking) {
+        wait = setTimeout(speak, 400)
+        return
+      }
+      heard.current.add(key)
+      void voice.current?.say(('dive-' + key) as Line, true)
+    }
+    wait = setTimeout(speak, 1500)
+    return () => clearTimeout(wait)
   }, [sound, zone, help, writing, forming, still])
   function beginHelp(event: React.MouseEvent<HTMLButtonElement>) {
     event.stopPropagation()
