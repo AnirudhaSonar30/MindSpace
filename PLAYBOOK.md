@@ -59,6 +59,24 @@ How: open the site in Playwright, record network responses (models, textures, au
 ### To study next
 Award-winning calm or nature sites from Awwwards and the Webbys, for example: Be Still & Still Moving (Groove Jones), Convex Seascape Survey, OceanX, and the meditation apps Calm, Headspace, Endel (adaptive sound) and Finch (companion character). For each: story structure, first 10 seconds, sound, how they show purpose, assets and sizes, phone behaviour.
 
+## 4b. Research: calm games that actually help (24 Dec 2026)
+
+What the evidence says (all small studies, so no claims on the site):
+- **Flower** (thatgamecompany): 20 minutes of play lowered stress in 80 students, though less than a body-scan meditation (Wong et al., *Trends in Psychology*, 2021). The authors credit calm music, nature, an easy start and low difficulty. https://pmc.ncbi.nlm.nih.gov/articles/PMC7952082
+- **Watching fish**: in a large aquarium tank, heart rate and blood pressure fell, and *more fish* held attention longer and lifted mood (Cracknell et al., 2015, Exeter/Plymouth, preliminary). https://news-archive.exeter.ac.uk/2015/july/title_463208_en.html
+- **Casual games**: a systematic review found promising effects on anxiety, stress and low mood (Pine et al., 2020). Bejeweled II improved mood and heart-rate variability in a small trial (Russoniello, 2009). https://pubmed.ncbi.nlm.nih.gov/32053021/
+- **Busy hands, quieter mind**: tasks that hold visual attention (Tetris) reduced intrusive memories in lab studies by Holmes and colleagues, though replications are mixed. This fits "my mind won't stop". https://pmc.ncbi.nlm.nih.gov/articles/PMC4526368
+
+What the most-loved calm games share (Journey, Flower, Zen Koi, Kind Words, Unpacking, Alto's Odyssey Zen mode):
+- No score, no timer, no failure; nothing to lose.
+- One simple gesture, learned in seconds.
+- Nature, slow motion and music that responds to you.
+- Something grows as you play (petals gather in Flower; koi grow in Zen Koi).
+- Kind Words (BAFTA 2020, "Game Beyond Entertainment"; 5.3 million letters) shows that people value warmth and feeling less alone.
+- Lists warn that "calm" games with timers or challenge raise stress instead.
+
+Decision: **Lead the shoal.** In the real sunlit reef, a small school of the real scanned fish follows your finger. Lone fish join as you pass, until hundreds swirl with you; when you rest, they circle you slowly. This combines Flower's gathering, the aquarium finding that more fish calm more, and steady visual attention, using only real assets.
+
 ## 5. Checklist for a new community website
 
 1. One sentence: who it helps and how, in under five minutes.
