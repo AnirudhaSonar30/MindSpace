@@ -21,7 +21,7 @@ await suite(async open => {
 
   // Deliberate replay is allowed. Interrupt it while the planet is still visible.
   await click('Explore')
-  await Promise.all([page.waitForEvent('load'), click('Watch it form')])
+  await Promise.all([page.waitForEvent('load'), click('How this place formed')])
   await state('ready', true)
   await state('forming', true)
   await page.evaluate(() => {

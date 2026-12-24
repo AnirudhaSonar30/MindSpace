@@ -5,7 +5,7 @@ import { current } from './current'
 import { reef } from '../reef/reef'
 import { kit } from '../reef/kit'
 import { seagrass } from '../reef/seagrass'
-import { route, facing, ground, WAY_FROM, meetings, met, oldEye, SEA_LEVEL } from '../deep/plan'
+import { route, facing, ground, WAY_FROM, meetings, met, oldEye, SEA_LEVEL, DIVE_END } from '../deep/plan'
 import { shadows } from '../deep/shadow'
 import { manta } from './manta'
 import * as THREE from 'three'
@@ -27,7 +27,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const scene = new THREE.Scene()
   const spiral = baitball(time, wake, deep.uniforms)
   scene.add(spiral.school)
-  // At the end of the way a larger school turns far off in the open blue:
+  // At the end of the way a larger school turns far off over the lagoon:
   // small with distance, slow, the one living thing in view.
   const far = baitball(time, wake, deep.uniforms)
   const school = shoal(time, wake, deep.uniforms), neighbours = shoal(time, wake, deep.uniforms)
@@ -156,7 +156,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   }
   {
     const holder = new THREE.Group()
-    route(1, at, sight)
+    route(DIVE_END, at, sight)
     holder.rotation.y = facing(at, sight).yaw
     holder.position.copy(at)
     far.school.scale.setScalar(2.1)
@@ -323,7 +323,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         r.animal.update(smooth(r.fade, 0, 1) * (1 - smooth(leading, 0, 1)))
       }
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4) * (1 - smooth(leading, 0, 1)))
-      far.update(arrival(6, depth, 0.94, 0.985, 2, 3, 0))
+      far.update(arrival(6, depth, DIVE_END - 0.05, DIVE_END - 0.01, 2, 3, 0))
       // The shoal fades in when the game begins and out a while after it ends.
       leading = clamp01(leading + (game.playing ? dt / 1.2 : -dt / 4))
       game.update(fixed ? 0 : smooth(leading, 0, 1), dt, camera)

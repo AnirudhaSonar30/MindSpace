@@ -121,7 +121,7 @@ async function run(enabled, mobile) {
   if (await page.locator('main[data-forming=true]').count()) await button('Skip').click()
   await page.locator('main[data-forming=false]').waitFor()
   await button('Explore').click()
-  await button('Free glide').click()
+  await button('Glide freely').click()
   await page.locator('main[data-gliding=true]').waitFor()
   const eye = () => document.querySelector('main canvas').crossing
   assert.equal(await page.evaluate(() => 'crossing' in document.querySelector('main canvas')), enabled)

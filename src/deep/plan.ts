@@ -181,7 +181,10 @@ export const placings: Placing[] = [
 // Scroll is shared out so that the water gets most of it: the first part of the
 // page goes to the surface and the waterline, the rest to the dive. The pace
 // bends smoothly between them (a monotone cubic), so scrolling never lurches.
-const SHARE: [number, number][] = [[0, 0], [0.1, 0.36], [0.17, 0.47], [0.24, 0.58], [1, 1]]
+// The dive ends in the sunlit lagoon, before the drop-off: the deep wall beyond
+// stays in the world but is no longer on the way.
+export const DIVE_END = 0.765
+const SHARE: [number, number][] = [[0, 0], [0.133, 0.36], [0.227, 0.47], [0.32, 0.58], [1, DIVE_END]]
 const pace = SHARE.map((_, i) => {
   const rise = (j: number) => (SHARE[j + 1][1] - SHARE[j][1]) / (SHARE[j + 1][0] - SHARE[j][0])
   if (i === 0) return rise(0)
@@ -206,14 +209,14 @@ export function scrollAtDepth(depth: number) {
   }
   return (lo + hi) / 2
 }
-export const PAGE_SCREENS = 12
+export const PAGE_SCREENS = 9
 
 // Animals made for the first, short dive, met on this long one: the stretch of
 // the way where each is met now, and the stretch of the old dive it was made for.
 export type Meeting = { at: [number, number]; was: [number, number] }
 export const meetings = {
   school: { at: [0.5, 0.76], was: [0.56, 0.79] },
-  spiral: { at: [0.885, 0.965], was: [0.57, 0.769] },
+  spiral: { at: [0.72, 0.81], was: [0.57, 0.769] },
   ray: { at: [0.73, 0.8], was: [0.616, 0.747] },
   pod: { at: [0.88, 0.99], was: [0.77, 0.92] },
   bloom: { at: [0.92, 1.0], was: [0.834, 0.968] },

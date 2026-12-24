@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 await suite(async (open) => {
   const { page, click, state, finish } = await open()
   await click('Explore')
-  await click('Begin drift')
+  await click('Drift')
   await state('drifting', true)
   const slider = page.getByRole('slider', { name: 'Drift position' })
   await page.waitForFunction(() => +document.querySelector('.transport input').value > 0.3)

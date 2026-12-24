@@ -57,7 +57,7 @@ await suite(async (open) => {
     }
   }
   async function noDuplicates() {
-    // Short landscape windows can clamp scrollY on the 1200vh dive rail.
+    // Short landscape windows can clamp scrollY on the 900vh dive rail.
     const y = await page.evaluate(() => scrollY)
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })
@@ -120,12 +120,12 @@ await suite(async (open) => {
     .getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)))
   await geometry('Explore', '.routes')
   await check(menu)
-  await menu.getByRole('button', { name: 'Atlas' }).click()
+  await menu.getByRole('button', { name: 'Map of the sea' }).click()
   await page.locator('.chart[open]').waitFor()
   // The atlas fades in too: measure it once it has arrived.
   await page.evaluate(() => Promise.all(document.querySelector('.chart')
     .getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)))
-  await geometry('Atlas', '.chart')
+  await geometry('Map of the sea', '.chart')
   await check(page.locator('.chart'))
   await page.keyboard.press('Escape')
   await openAsk(page)
@@ -135,7 +135,7 @@ await suite(async (open) => {
   await check(page.locator('.letter'))
   await page.keyboard.press('Escape')
   await page.locator('.explore').click()
-  await menu.getByRole('button', { name: 'Free glide' }).click()
+  await menu.getByRole('button', { name: 'Glide freely' }).click()
   await geometry('glide')
   await check(floating)
   await page.locator('.pilot .stop').click()
@@ -149,7 +149,7 @@ await suite(async (open) => {
   await check(floating)
   await geometry('underwater')
   await page.locator('.explore').click()
-  await menu.getByRole('button', { name: 'Begin drift' }).click()
+  await menu.getByRole('button', { name: 'Drift' }).click()
   await page.locator('.transport').waitFor()
   await geometry('drift')
   await floating.locator('button').click()

@@ -45,6 +45,11 @@ export async function suite(run) {
             return k.includes('webgl') ? null : get.call(this, k, ...args)
           }
         })
+      // The film plays only when asked for, as Explore's "How this place formed" does.
+      if (opening)
+        await page.addInitScript(() => {
+          if (!sessionStorage.getItem('formed')) sessionStorage.setItem('formed', 'watch')
+        })
       await page.addInitScript(() => {
         window.starts = 0
         window.showedOpening = false

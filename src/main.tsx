@@ -6,7 +6,7 @@ import { DriftControls, MotionButton } from './DriftControls'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ocean } from './ocean'
-import { depthAtScroll, scrollAtDepth } from './deep/plan'
+import { depthAtScroll, scrollAtDepth, DIVE_END } from './deep/plan'
 import { tide } from './tide'
 import './ocean.css'
 import './arrival.css'
@@ -40,18 +40,33 @@ function giveFocus(target: { current: HTMLElement | null }) {
   }, 40)
   return () => clearInterval(timer)
 }
+// The film of how this place formed plays only when asked for from Explore:
+// a first visit opens straight on the bright shore, with help in reach at once.
 // Private browsing can deny access even to the sessionStorage getter.
 function openingSeen(action: 'read' | 'remember' | 'forget') {
   try {
-    if (action === 'read') return sessionStorage.getItem('formed') === 'yes'
+    if (action === 'read') return sessionStorage.getItem('formed') !== 'watch'
     if (action === 'remember') sessionStorage.setItem('formed', 'yes')
-    else sessionStorage.removeItem('formed')
+    else sessionStorage.setItem('formed', 'watch')
   } catch {
-    // The choice lasts only for this page when storage is unavailable.
+    // Without storage there is no asking for the film, so the shore opens.
   }
-  return false
+  return true
 }
 
+// One way in from Explore: a small picture, a plain name and one line on what it does.
+function Way({ pic, title, line, className = '', ...rest }: { pic: string; title: string; line: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  const id = 'way-' + pic
+  return (
+    <button className={'way ' + className} aria-labelledby={id + '-name'} aria-describedby={id} {...rest}>
+      <img src={import.meta.env.BASE_URL + 'explore/' + pic + '.webp'} alt="" />
+      <span>
+        <b id={id + '-name'}>{title}</b>
+        <small id={id}>{line}</small>
+      </span>
+    </button>
+  )
+}
 export function Sanctuary() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof ocean>>()
@@ -120,6 +135,8 @@ export function Sanctuary() {
   const audio = useRef<ReturnType<typeof tide>>()
   const [diving, dive] = useState(false)
   const [zone, setZone] = useState(0)
+  // At the end of the dive: one line and three quiet ways on.
+  const [arrived, setArrived] = useState(false)
   const position = useRef(0)
   const guided = useRef(false)
   const [hasStars, enableNight] = useState(false)
@@ -159,7 +176,7 @@ export function Sanctuary() {
   useEffect(() => {
     if (!sound) return voice.current?.stop()
     if (help || writing || forming || still) return
-    const key = (['bay', 'waterline', 'terraces', 'shoal', 'ravine', 'drifters'] as const)[zone]
+    const key = (['bay', 'waterline', 'terraces', 'shoal', 'drifters'] as const)[zone]
     if (!key || heard.current.has(key)) return
     heard.current.add(key)
     void voice.current?.say(('dive-' + key) as Line, true)
@@ -259,7 +276,7 @@ export function Sanctuary() {
       let lastCaption = -Infinity
       let count: ReturnType<typeof ages> | undefined
       let captions: NodeListOf<HTMLParagraphElement> | undefined
-      let active = -1, zone = 0, deep = false, intro = 0
+      let active = -1, zone = 0, deep = false, intro = 0, end = false
       try {
         scene.current = ocean(
           el,
@@ -268,6 +285,7 @@ export function Sanctuary() {
             const next = nearestStop(value), share = Math.min(1, value / 0.075)
             if (deep !== (value > 0.075)) { deep = value > 0.075; dive(deep) }
             if (zone !== next) { zone = next; setZone(zone) }
+            if (end !== value >= DIVE_END - 0.004) { end = !end; setArrived(end) }
             el.parentElement?.style.setProperty('--progress', String(railProgress(value)))
             if (intro !== share) {
               intro = share
@@ -469,9 +487,9 @@ export function Sanctuary() {
   }, [gliding, still])
   // Lead the shoal: go to the shoal, hide the controls, hold the page still,
   // and let the visitor's finger or mouse lead the fish.
-  function beginLead() {
+  function beginLead(here = false) {
     setMix(false)
-    navigate(3)
+    if (!here) navigate(3)
     hide(true)
     setLeading(true)
     document.documentElement.classList.add('leading')
@@ -847,59 +865,75 @@ export function Sanctuary() {
             <button aria-label="Close exploration menu">×</button>
           </div>
           {support}
+          {/* Each way in says plainly what it does, with a picture of where it goes. */}
+          {!still && !paused && (
+            <Way className="leadLink" pic="lead" title="Lead the shoal" line="Swim slowly and a shoal of fish follows you." onClick={() => beginLead()} />
+          )}
+          {!still && !paused && (
+            <Way
+              className="driftLink"
+              pic="drift"
+              title="Drift"
+              line="The sea carries you down to the lagoon and back. Nothing to do."
+              onClick={() => {
+                drift(true)
+                hide(true)
+                setMix(false)
+              }}
+            />
+          )}
+          {!still && !paused && (
+            <Way
+              className="glide"
+              pic="glide"
+              title="Glide freely"
+              line="Steer yourself anywhere, over the water or under it."
+              onClick={() => {
+                glide(true)
+                hide(true)
+                setMix(false)
+              }}
+            />
+          )}
           {!still && (
-            <>
-              <button
-                onClick={() => {
-                  setMix(false)
-                  openAtlas(true)
-                }}
-              >
-                <Compass />
-                Atlas
-              </button>
-              {!paused && (
-                <button className="leadLink" onClick={() => beginLead()}>
-                  <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true">
-                    <path d="M2 8c3-4 7-4 10 0-3 4-7 4-10 0Zm10 0 4-3v6Z" />
-                    <path d="M14 3c1.5-1.6 3.4-1.6 5 0-1.6 1.6-3.5 1.6-5 0Zm0 10c1.5-1.6 3.4-1.6 5 0-1.6 1.6-3.5 1.6-5 0Z" />
-                  </svg>
-                  Lead the shoal
-                </button>
-              )}
-              {!paused && (
-                <button
-                  className="driftLink"
-                  onClick={() => {
-                    drift(true)
-                    hide(true)
-                    setMix(false)
-                  }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-                    <path d="M4.5 2.5 15 9 4.5 15.5Z" />
-                  </svg>
-                  Begin drift
-                </button>
-              )}
-              {!paused && (
-                <button
-                  className="glide"
-                  onClick={() => {
-                    glide(true)
-                    hide(true)
-                    setMix(false)
-                  }}
-                >
-                  <svg width="23" height="20" viewBox="0 0 24 20" aria-hidden="true">
-                    <path d="M1 14Q6 9 11 13T23 13M1 18Q6 13 11 17T23 17M5 7L19 1L14 10L11 6Z" />
-                  </svg>
-                  Free glide
-                </button>
-              )}
-
+            <Way
+              pic="map"
+              title="Map of the sea"
+              line="See every place on the way down and go straight to one."
+              onClick={() => {
+                setMix(false)
+                openAtlas(true)
+              }}
+            />
+          )}
+          {!still && !motion.matches && (
+            <Way
+              pic="formed"
+              title="How this place formed"
+              line="A short film, from fire and rain to this morning."
+              onClick={() => {
+                openingSeen('forget')
+                location.reload()
+              }}
+            />
+          )}
+          <a className="way" href="./practices.html" aria-describedby="way-practices">
+            <img src={import.meta.env.BASE_URL + 'explore/practices.webp'} alt="" />
+            <span>
+              <b>
+                Calm practices <i aria-hidden="true">↗</i>
+              </b>
+              <small id="way-practices">Short, simple things to try, written plainly.</small>
+            </span>
+          </a>
+          {paused && !still && <p>Resume motion to drift or glide.</p>}
+          {!still && (
+            <div className="settings">
               <label className="slowSwell">
-                Slow swell
+                <span>
+                  Slow swell
+                  <small>Waves that rise and fall at an even, slow pace.</small>
+                </span>
                 <select value={swell} onChange={(event) => setSwell(event.target.value as SlowSwell)}>
                   <option value="off">Off</option>
                   <option>4·6</option>
@@ -907,27 +941,12 @@ export function Sanctuary() {
                   <option>4·7·8</option>
                 </select>
               </label>
-              {!motion.matches && (
-                <button
-                  onClick={() => {
-                    openingSeen('forget')
-                    location.reload()
-                  }}
-                >
-                  <span aria-hidden="true">↺</span>
-                  Watch it form
-                </button>
-              )}
-              <button onClick={() => navigate(diving ? 0 : 1)}>
+              <button className="toWater" onClick={() => navigate(diving ? 0 : 1)}>
                 <span aria-hidden="true">{diving ? '↑' : '↓'}</span>
                 {diving ? 'Surface' : 'Waterline'}
               </button>
-            </>
+            </div>
           )}
-          {paused && !still && <p>Resume motion to drift or glide.</p>}
-          <a href="./practices.html">
-            Practices <span>↗</span>
-          </a>
           <p className="phoneOrigin">These mountains were once a reef, under a warm sea.</p>
           <a className="creditsLink" href="./about.html">About MindSpace</a>
           <p className="ownership">© 2026 Anirudha Sonar · MindSpace. All rights reserved.</p>
@@ -992,10 +1011,39 @@ export function Sanctuary() {
       )}
       {diving && !quiet && !drifting && (
         <div className="chapter" key={zone} data-zone={zone}>
-          <small>0{zone + 1} / 06</small>
+          <small>0{zone + 1} / 0{stops.length}</small>
           {night && zone === 0 ? 'Moonlight' : stops[zone].name}
         </div>
       )}
+      {diving && !quiet && !drifting && !leading && !gliding && !help && !writing && (() => {
+        const line = stops[zone].line, last = zone === stops.length - 1
+        if (!line || (last && !arrived)) return null
+        return (
+          <div className="diveLine" key={'line' + zone + arrived} data-zone={zone} data-end={last}>
+            <p>
+              {line[0]}
+              <em>{line[1]}</em>
+              {line[2]}
+            </p>
+            {last && (
+              <div className="endWays">
+                {!paused && (
+                  <button className="pill" onClick={() => beginLead(true)}>
+                    Lead the shoal
+                  </button>
+                )}
+                <button onClick={() => hide(true)}>Stay here</button>
+                <button onClick={() => navigate(0)}>
+                  Back to the surface
+                  <svg width="12" height="14" viewBox="0 0 16 20" aria-hidden="true">
+                    <path d="M8 18V2M2 8l6-6 6 6" />
+                  </svg>
+                </button>
+              </div>
+            )}
+          </div>
+        )
+      })()}
       {audioError && (
         <div role="status" className="mixer">
           Audio unavailable. Try again.

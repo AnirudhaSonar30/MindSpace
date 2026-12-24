@@ -34,7 +34,7 @@ body::-webkit-scrollbar {
 }
 body:has(main[data-still='false']) {
   /* A short way to the water, then a long way down: see src/deep/plan.ts. */
-  height: 1200vh;
+  height: 900vh;
 }
 body:has(dialog[open]) {
   overflow: hidden;
@@ -367,6 +367,108 @@ nav:focus-within span {
   }
   100% {
     opacity: 0;
+  }
+}
+/* One line per place, the way the best ocean journeys do it: it comes once the
+   name has gone, stays a while, then leaves the water to itself. */
+.diveLine {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  top: 36vh;
+  text-align: center;
+  pointer-events: none;
+  animation: diveLine 13s 3.6s both;
+}
+.diveLine[data-zone='1'] {
+  top: 58vh;
+}
+.diveLine p {
+  margin: 0;
+  font: 400 clamp(27px, 3.2vw, 50px)/1.15 var(--serif);
+  text-shadow: 0 2px 22px #0313248c, 0 0 3px #03132440;
+  text-wrap: balance;
+}
+.diveLine em {
+  font-style: italic;
+  color: #effcff;
+}
+.diveLine[data-end='true'] {
+  top: calc(var(--margin) + 120px);
+  pointer-events: auto;
+  animation: arrive 1.8s 0.6s both;
+}
+.endWays {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+.endWays button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid #fffaf088;
+  border-radius: 99px;
+  background: #0a3a5530;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--milk);
+  font: 600 13px DM, sans-serif;
+  cursor: pointer;
+}
+.endWays button.pill {
+  background: var(--milk);
+  border-color: var(--milk);
+  color: var(--ink);
+}
+.endWays button:hover {
+  background: #fffaf026;
+}
+.endWays button.pill:hover {
+  background: #fff;
+}
+.endWays button:focus-visible {
+  outline: 2px solid var(--milk);
+  outline-offset: 3px;
+}
+.endWays svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+@media (max-width: 520px) {
+  .diveLine[data-end='true'] p {
+    font-size: 25px;
+  }
+}
+@keyframes diveLine {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  12%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diveLine,
+  .diveLine[data-end='true'] {
+    transform: none !important;
   }
 }
 footer,

@@ -15,7 +15,7 @@ await suite(async (open) => {
   await landed()
   assert.equal(await page.evaluate(() => window.showedOpening), false)
   await click('Explore')
-  await Promise.all([page.waitForEvent('load'), click('Watch it form')])
+  await Promise.all([page.waitForEvent('load'), click('How this place formed')])
   await button('Skip').waitFor()
   // Replay consumes the exception as soon as the first frame is ready.
   assert.equal(await seen(), 'yes')

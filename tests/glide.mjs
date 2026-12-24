@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 await suite(async (open) => {
   const { page, click, state, finish } = await open()
   await click('Explore')
-  await click('Free glide')
+  await click('Glide freely')
   await state('gliding', true)
   const pilot = page.locator('.pilot')
   for (const name of ['Fly higher', 'Fly lower', 'Recenter view', 'Moonlight', 'Daylight'])

@@ -64,9 +64,9 @@ export function Chart({
     <dialog className="chart" ref={ref} aria-labelledby="chartTitle" onCancel={close}>
       <div className="chartHeading">
         <h2 id="chartTitle">
-          Ocean <em>atlas</em>
+          Map of the <em>sea</em>
         </h2>
-        <button aria-label="Close atlas" className="circle" onClick={close}>
+        <button aria-label="Close map" className="circle" onClick={close}>
           ×
         </button>
       </div>
@@ -87,7 +87,7 @@ export function Chart({
             <Cartography />
             <path
               className="route"
-              d="M120 102 C200 100 221 180 320 180 S450 114 580 144 S855 194 790 276 S673 331 570 408 S372 503 240 480"
+              d="M120 102 C200 100 221 180 320 180 S450 114 580 144 S855 194 790 276 S673 331 580 420"
             />
           </svg>
           <div
@@ -117,7 +117,7 @@ export function Chart({
             alt=""
           />
           <div>
-            <small>0{spot + 1} &nbsp;/&nbsp; 06</small>
+            <small>0{spot + 1} &nbsp;/&nbsp; 0{stops.length}</small>
             <h3>{night && spot === 0 ? 'Moonlight' : location.name}</h3>
             <p>
               {night && spot === 0

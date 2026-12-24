@@ -1,4 +1,4 @@
-// One score-length descent and return. Hold the camera near each habitat
+// One score-length descent to the lagoon and back. Hold the camera near each habitat
 // long enough to see a swimming cycle before moving through the channel.
 const path = [
   [0, 0],
@@ -6,10 +6,10 @@ const path = [
   [20, 0.399],
   [29, 0.551],
   [39, 0.646],
-  [47, 0.673],
-  [56, 0.836],
-  [65, 0.981],
-  [72, 1],
+  [47, 0.68],
+  [56, 0.73],
+  [65, 0.758],
+  [72, 0.765],
   [83, 0.653],
   [92, 0.24],
   [96, 0],
