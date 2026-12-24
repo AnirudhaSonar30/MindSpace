@@ -130,6 +130,11 @@ main[data-forming='true'][data-ready='true'] > canvas {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.routes > div > .ownership {
+  margin: 4px 0 0;
+  font: 400 11.5px/1.4 DM, sans-serif;
+  color: #a9c6cc;
+}
 .routes > div > a.creditsLink {
   margin-top: 0;
   min-height: 48px;

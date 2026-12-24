@@ -929,7 +929,8 @@ export function Sanctuary() {
             Practices <span>↗</span>
           </a>
           <p className="phoneOrigin">These mountains were once a reef, under a warm sea.</p>
-          <a className="creditsLink" href="./credits.html">Credits and sources</a>
+          <a className="creditsLink" href="./about.html">About MindSpace</a>
+          <p className="ownership">© 2026 Anirudha Sonar · MindSpace. All rights reserved.</p>
         </div>
       </dialog>
       {!still && (
