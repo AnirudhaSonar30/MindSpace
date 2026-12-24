@@ -56,6 +56,50 @@ How: open the site in Playwright, record network responses (models, textures, au
 - **Tech seen:** one WebGL canvas, KTX2 textures (water normals, caustics, sky map), very small GLB models (2 to 50 KB per fish), a matcap, dust and bubble sprites, MP4 video for some sections, WebM audio (background music, UI sounds) behind an "we use audio" gate.
 - **Takeaway:** small, simple assets plus great light and atmosphere beat heavy realism.
 
+#### Screen-by-screen walk-through (24 Dec 2026, desktop 1440×900 and phone 390×844, about 3.5 s per step)
+1. **Landing, 0 to 6 s.** Title "THE SEA WE BREATHE" over a photo-real sky and sea. One line: "We use audio to enhance your experience." One button: LET'S BEGIN. Small HUD text, top left ("Signal connected · Location · Coordinates") makes it feel like a live expedition. Copyright line bottom right, tiny. Cookie dialog on top (a cost: the first thing you meet is a form).
+2. **Breathe moment.** After the tap (sound starts here, so the tap is the audio gate): "TAKE A MINUTE TO RELAX AND BREATHE IN TIME WITH THE ROLLING WAVES." On the phone the word above it slowly changes INHALE → EXHALE, timed to the waves. No circle or counter: the sea itself is the pacer. A small DIVE DEEPER button appears only after a few breaths.
+3. **Hub, "Journey to a healthy ocean".** One short paragraph, three named journeys placed on a glowing current, each with a small DIVE IN. Hint at the bottom: "Select a current to begin the journey." Exactly three choices, always labelled with a place-like name, never a tab bar.
+4. **Transition.** A 2 to 3 s tunnel of glowing particles, the same for every journey. It hides loading and tells you that you are travelling.
+5. **Inside a journey.** You scroll, but the camera moves itself smoothly. Every two to four scrolls, one line of text fades in at the centre in capitals, with one or two words in bright cyan ("FISH PLAY **A VITAL ROLE** …"). It then leaves a long empty stretch, around 10 to 15 s of only water, light shafts and fish. About one card in four is a richer "fact" card (icon, heading, two sentences, a photo, a "Project info" link). There are never two pieces of text on screen at once.
+6. **Constant frame (HUD).** Bottom left: a small globe, the place name, "Discovery progress 0%", depth and temperature. Right: a dotted vertical progress line. Bottom right: an AUDIO toggle. Top: logo, Journeys, About, Get involved, Education, Share, language. All of it is tiny, thin, white and the same on every screen, so the scene stays the hero.
+7. **Colour and depth.** "Rainforests of the Sea" is bright: turquoise water, white sand, mangroves and light rays. "Web of life" is mid-blue open water with shoals. Nothing turns dark or black. On the phone the 3D scene is simpler but the same brightness.
+8. **Audio.** Four WebM files only: bg (music bed), general, sf (journey ambience), ui (clicks). Two MP4s for the shoal shots on desktop. The voice is not on every screen: it comes and goes, and most of the time it is just music and sea.
+
+**What we take for MindSpace:**
+- One gentle tap starts everything, sound included. Our first tap should do the same: start the sea sound and, later, one calm spoken line.
+- The breath cue is words timed to the waves, not a shape. We can do this on the surface with our real waves (no orb; the orb stays banned).
+- One line of text at a time, one highlighted word, then long quiet stretches. Our dive captions should follow this rhythm and never stack.
+- A small, constant HUD (place, depth) gives a sense of journey without menus. Our Explore needs place names and a clear "you are here", not more buttons.
+- Their "deep" is never dark. It is a bright shallow reef or open blue full of life. This confirms the owner's call: our deep ocean should be bright places to visit, not depth into darkness.
+- Their weak spots, which we can beat: a cookie form first, a heavy HUD and nav for a calm site, facts about climate rather than help for the visitor, and no help or exit for someone having a hard time.
+
+### Our own site, walked the same way (24 Dec 2026, production build, desktop 1440×900 and phone 390×844)
+What a first-time visitor meets, in order, and how it compares with The Sea We Breathe (TSWB):
+1. **Opening film, 0 to 8 s.** A dark start: black space, a burning planet, then a grey storm sea. Lines fade in ("In the beginning, fire…"). Help and Skip are visible. *Against TSWB:* theirs opens bright (sky and sea) with one line and one button. Ours breaks our own "calm and bright" rule for the first few seconds, and makes a visitor in a hard moment wait.
+2. **Shore.** Bright and strong: mountains, sailboat, "Infinite Ocean, a quiet place for a busy mind". The question "What would help right now?" with its five answers is open at the top. *Good:* this is clearer than TSWB's hub, and it is about the visitor, not facts.
+3. **Dive (scroll).** Six named places: The bay, Waterline, Coral terraces, The shoal, Blue ravine, Open blue. The colours are bright and lovely down to The shoal. Problems:
+   - Seven long scrolls only reach Blue ravine; the chapters are long, so "Open blue" feels never-ending.
+   - The deepest frame is a dark rock arch. It is the darkest and least calm moment of the dive, and it is where the dive stops.
+   - Only a chapter title appears per place. There is no one-line thought per place (TSWB's best device), so the dive has nothing to say.
+   - The titles are thin and pale, and hard to read on bright water ("Blue ravine", "Coral terraces").
+   - Too many controls at once: the "What would help?" pill, the help pill, Sound off, Pause, Hide controls, Return to surface and the depth rail. TSWB has one quiet frame.
+4. **The five answers.**
+   - *My mind won't stop:* the paper boat. Clear and good.
+   - *I feel tense / I feel low:* both open the same dark navy box on the left that hides part of the view. TSWB puts its words straight on the scene, centred, with no box.
+   - *I can't sleep:* glides to night over about 12 s. The night is sharp and beautiful.
+   - *I just need a break:* the controls fade and a small "Open water" player appears. Calm, but nothing tells the visitor what is happening or for how long.
+5. **Explore menu.** Atlas, Lead the shoal, Begin drift, Free glide, Slow swell, Watch it form, Waterline, Practices, About. These are our own words, and a newcomer can't tell what any of them does. There is no one-line description and no picture.
+
+**Ranked fixes (most help first):**
+1. Open bright: replace the dark first seconds of the film with sky and sea, or skip straight to the shore for first visits, and keep the film in Explore.
+2. Make the deep ocean bright places to visit, not darkness: end the dive in open blue with light from above and a far shoal, never the dark arch. (Options with pictures are needed before building.)
+3. Give each dive place one short line, timed and spaced the TSWB way: one line, one bright word, then quiet.
+4. Explore: a short line and a small picture for each item, in plain words ("Lead the shoal: swim and fish follow you").
+5. Tense and low: words on the scene without the dark box, the way TSWB does it.
+6. During the dive, fewer controls on screen, with one quiet frame.
+7. Shorter dive chapters, so the whole dive takes about 2 minutes of scrolling.
+
 ### To study next
 Award-winning calm or nature sites from Awwwards and the Webbys, for example: Be Still & Still Moving (Groove Jones), Convex Seascape Survey, OceanX, and the meditation apps Calm, Headspace, Endel (adaptive sound) and Finch (companion character). For each: story structure, first 10 seconds, sound, how they show purpose, assets and sizes, phone behaviour.
 
