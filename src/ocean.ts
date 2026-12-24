@@ -426,9 +426,9 @@ export function ocean(
     onTouch(u)
   }
   // Adjust resolution from two-second windows so single slow frames don't show.
-  const best = modest ? 0.85 : 1
+  const best = 1
   let trial: { fps: number; quality: number } | null = null, ceiling = 0
-  let quality = best, sampled = 0, frames = 0, steady = 0, frame = 0, last = 0
+  let quality: number = best, sampled = 0, frames = 0, steady = 0, frame = 0, last = 0
   function measure(elapsed: number) {
     // The opening keeps the quality it started with.
     if (!ready || birth >= 0 || since < 3) return
@@ -494,13 +494,21 @@ export function ocean(
     if (paused && ready) { depth.value = available(); onDepth(depth.value); render(0) }
   }
   function size() {
-    const scale = quality * Math.min(devicePixelRatio, modest ? 1.75 : 2, Math.sqrt((modest ? 1300000 : 3400000) / (innerWidth * innerHeight)))
+    // Keep DOM at native resolution. On high-density phones start at 75%
+    // of device resolution, then let sustained frame times set the scale.
+    const density = modest ? Math.min(2.25, Math.max(1.75, devicePixelRatio * .75)) : 2
+    const scale = quality * Math.min(devicePixelRatio, density, Math.sqrt((modest ? 1550000 : 3400000) / (innerWidth * innerHeight)))
+    if (resolution.x === Math.floor(innerWidth * scale) && resolution.y === Math.floor(innerHeight * scale)) return
     renderer.setSize(innerWidth * scale, innerHeight * scale, false)
     renderer.getDrawingBufferSize(resolution)
     above.size(resolution.x, resolution.y)
     wake.resize(resolution.x / resolution.y)
   }
-  function resize() { size(); render(0) }
+  function resize() {
+    const w = resolution.x, h = resolution.y
+    size()
+    if (w !== resolution.x || h !== resolution.y) render(0)
+  }
   function sync() {
     blue.update(depth.value, time.value, paused || suspended || reduced.matches)
     cancelAnimationFrame(frame)

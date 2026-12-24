@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { compile } from '../ocean/gentle'
 import type { Request as LightingRequest } from './terrain-light.worker'
 import { airGLSL } from './air'
 
@@ -259,6 +260,8 @@ export function terrain(
     return root
   }
 
+  let nextUpload = Promise.resolve()
+  let prepared = false
   async function load(t: Tile) {
     const blob = async (ext: string) => (await request(t.id + ext)).blob()
     const [png, photo] = await Promise.all([blob('.png'), blob('.webp')])
@@ -271,6 +274,13 @@ export function terrain(
     const bytes = ctx.getImageData(0, 0, stride, stride).data
     const colour = await createImageBitmap(photo)
     if (cancel.signal.aborted) return colour.close()
+    // Cached responses can all decode together. Limit live phone geometry
+    // construction and GPU uploads to one tile per animation frame.
+    if (live && modest) {
+      nextUpload = nextUpload.then(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())))
+      await nextUpload
+      if (cancel.signal.aborted) return colour.close()
+    }
     const texture = new T.Texture(colour)
     texture.anisotropy = anisotropy
     texture.flipY = false
@@ -330,6 +340,10 @@ export function terrain(
       fragmentShader,
       side: T.DoubleSide,
     })
+    if (live && modest) {
+      renderer.initTexture(texture)
+      renderer.initTexture(slopeMap)
+    }
     t.litFrom = undefined
     t.bitmap = colour
     t.mesh = new T.Mesh(geometry, material)
@@ -453,7 +467,13 @@ export function terrain(
       pending = undefined
       throw error
     }))
-    if (!root.mesh) await load(root)
+    if (!root.mesh) {
+      await load(root)
+      if (live && root.mesh && !cancel.signal.aborted) {
+        renderer.initTexture(limestone)
+        await compile(renderer, group, camera)
+      }
+    }
     if (cancel.signal.aborted) return
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
@@ -521,6 +541,7 @@ export function terrain(
       children?.forEach((c) => show(c, visible && ready))
     }
     show(root, true)
+    prepared = true
     const queue = [...keep].filter((t) => !t.mesh)
     async function worker() {
       while (!cancel.signal.aborted && queue.length) {
@@ -585,7 +606,7 @@ export function terrain(
       return finest === Infinity ? null : Math.max(y, drawn)
     },
     get ready() {
-      return resident.size > 0
+      return prepared && resident.size > 0
     },
     dispose() {
       cancel.abort()

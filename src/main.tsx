@@ -130,7 +130,7 @@ export function Sanctuary() {
   }, [ready, forming])
   useEffect(() => {
     const analyser = audio.current?.analyser
-    if (!sound || !analyser || !meter.current || quiet || motion.matches) return
+    if (!sound || !analyser || !meter.current || quiet || motion.matches || matchMedia("(max-width: 560px)").matches) return
     const bins = new Uint8Array(analyser.frequencyBinCount)
     const bars = Array.from(meter.current.querySelectorAll('path'))
     const cuts = [1, 3, 6, 11, 19, 34, 75]
@@ -682,7 +682,7 @@ export function Sanctuary() {
           {!still && (
             <>
               {!diving && (
-                <button className="weather" aria-pressed={raining} onClick={() => rain(!raining)}>
+                <button className="weather" aria-label="Rain" aria-pressed={raining} onClick={() => rain(!raining)}>
                   <svg width="23" height="24" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M6 14a4 4 0 1 1 .35-8A6 6 0 0 1 18 8a3.2 3.2 0 1 1 .3 6H16M9 13l-2 4m6-4-4 8m7-4-2 4" />
                   </svg>
@@ -803,6 +803,7 @@ export function Sanctuary() {
           <a href="./practices.html">
             Practices <span>↗</span>
           </a>
+          <p className="phoneOrigin">These mountains were once a reef, under a warm sea.</p>
           <a className="creditsLink" href="./credits.html">Credits and sources</a>
         </div>
       </dialog>
