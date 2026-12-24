@@ -252,7 +252,8 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
 
       camera.aspect = aspect
       // The visitor's pinch draws the lens in below the water too.
-      const lens = narrow(56, pose?.zoom ?? 1)
+      // While the visitor leads the shoal the view opens a little wider.
+      const lens = narrow(56 + 12 * smooth(leading, 0, 1), pose?.zoom ?? 1)
       camera.fov = lens
       gaze.lerp(aim, 1 - Math.exp(-dt * 2.1))
       const travel = depth - 0.65
@@ -318,9 +319,10 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
           settle(r, best)
           if (fixed) r.fade = shown(depth, best) >= 0.5 ? 1 : 0
         }
-        r.animal.update(smooth(r.fade, 0, 1))
+        // While the visitor leads, every shoal in sight is theirs: the reef's own step aside.
+        r.animal.update(smooth(r.fade, 0, 1) * (1 - smooth(leading, 0, 1)))
       }
-      spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
+      spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4) * (1 - smooth(leading, 0, 1)))
       far.update(arrival(6, depth, 0.94, 0.985, 2, 3, 0))
       // The shoal fades in when the game begins and out a while after it ends.
       leading = clamp01(leading + (game.playing ? dt / 1.2 : -dt / 4))

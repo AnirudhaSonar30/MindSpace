@@ -26,10 +26,10 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
   const group = new T.Group()
   group.visible = false
   const coarse = matchMedia('(pointer:coarse)').matches
-  const MAX = coarse ? 150 : 240, DETAIL = coarse ? 10 : 24
+  const MAX = coarse ? 200 : 320, DETAIL = coarse ? 12 : 24
   // On a wide screen the shoal swims nearer and carries more gold, so it reads
   // clearly against the pale sand; a phone's narrow view already brings it close.
-  const REACH = coarse ? 2.7 : 2.05, GOLD = coarse ? 0.18 : 0.42
+  const REACH = coarse ? 3.2 : 2.9, GOLD = coarse ? 0.18 : 0.42
   const presence = { value: 0 }
   const batches: { near: T.InstancedMesh; far: T.InstancedMesh }[] = []
   let ready = false, dead = false, pending: Promise<void> | undefined
@@ -66,7 +66,7 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
   const fish: Fish[] = Array.from({ length: MAX }, (_, i) => ({
     p: new T.Vector3(), v: new T.Vector3(), want: new T.Vector3(), home: new T.Vector3(),
     // Each fish keeps its own place in the cloud: a flattened point on a sphere.
-    offset: new T.Vector3(cos(i * 2.39996), (((i * 0.618034) % 1) - 0.5) * 0.9, sin(i * 2.39996)).multiplyScalar(0.35 + 0.65 * Math.sqrt(((i * 0.7548777) % 1))),
+    offset: new T.Vector3(cos(i * 2.39996), (((i * 0.4142136 + 0.31) % 1) - 0.5) * 0.9, sin(i * 2.39996)).multiplyScalar(0.35 + 0.65 * Math.sqrt(((i * 0.7548777) % 1))),
     heading: 0, pitch: 0, roll: 0, turn: 0, speed: 0.3, stroke: 1, beat: i * 7.1,
     phase: i * 2.399963, pace: 0.88 + 0.24 * ((i * 0.381966) % 1),
     size: 1, kind: (i * 0.618034) % 1 < 1 - GOLD ? 0 : 1, state: OFF, near: false,
@@ -91,37 +91,29 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
   }
   function begin(camera: T.Camera) {
     for (const f of fish) f.state = OFF
-    // A small shoal to start with, just ahead.
-    for (let i = 0; i < 16; i++) {
+    // A good shoal to start with, just ahead; the rest arrive and join it.
+    for (let i = 0; i < (coarse ? 70 : 90); i++) {
       const f = fish[i]
-      place(f, camera, (random() - 0.5) * 0.6, -0.1 + (random() - 0.5) * 0.25, -REACH + (random() - 0.5) * 0.5)
+      place(f, camera, (random() - 0.5) * 1.2, -0.1 + (random() - 0.5) * 0.4, -REACH + (random() - 0.5) * 0.9)
       f.state = SCHOOL
     }
-    // Lone fish and small groups scattered over the reef ahead.
-    for (let g = 0; g < 10; g++) spawnGroup(camera, true)
     started = true
   }
-  function spawnGroup(camera: T.Camera, inView: boolean) {
+  const seen = new T.Vector3()
+  function spawnGroup(camera: T.Camera) {
     const free = fish.filter((f) => f.state === OFF)
     if (!free.length) return
-    const n = min(free.length, 3 + Math.floor(random() * 7))
-    let x: number, y: number, z: number
-    if (inView) {
-      x = (random() - 0.5) * 6
-      y = -0.8 + random() * 1.2
-      z = -2.6 - random() * 3.4
-    } else {
-      // Out of sight at the sides or far ahead, to drift into view.
-      const side = random() < 0.5 ? -1 : 1
-      x = random() < 0.6 ? side * (3.5 + random() * 1.5) : (random() - 0.5) * 5
-      y = -0.7 + random() * 1.1
-      z = -3 - random() * 3
-    }
-    for (let i = 0; i < n; i++) {
-      const f = free[i]
-      place(f, camera, x + (random() - 0.5) * 0.6, y + (random() - 0.5) * 0.3, z + (random() - 0.5) * 0.6)
-      f.state = WANDER
-    }
+    const n = min(free.length, 4 + Math.floor(random() * 7))
+    // Just out of sight at either side, level with the shoal, so each small
+    // group swims straight in to join it rather than wandering over the sand.
+    const side = random() < 0.5 ? -1 : 1, jitter = random()
+    for (let i = 0; i < n; i++) arrive(free[i], camera, side, jitter)
+  }
+  function arrive(f: Fish, camera: T.Camera, side: number, jitter: number) {
+    seen.copy(lead).applyMatrix4(camera.matrixWorldInverse)
+    const x = side * (-seen.z * 1.25 + 0.8 + jitter), y = seen.y + (jitter - 0.5) * 0.4, z = seen.z - jitter * 1.2
+    place(f, camera, x + (random() - 0.5) * 0.6, y + (random() - 0.5) * 0.3, z + (random() - 0.5) * 0.6)
+    f.state = WANDER
   }
 
   const ndc = new T.Vector3(), pose = new T.Object3D()
@@ -139,9 +131,9 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
     // Begin only once the eye has arrived and holds still, so no fish is left behind.
     const moved = was.distanceTo(eye) / max(dt, 1e-3)
     was.copy(eye)
-    calm = moved < 0.4 ? calm + dt : 0
+    calm = moved < 0.15 ? calm + dt : 0
     if (!started) {
-      if (calm < 0.6) return
+      if (calm < 1) return
       begin(camera)
     }
     camera.getWorldDirection(forward)
@@ -162,7 +154,7 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
     // Keep well above the sand, so the shoal is seen against blue water.
     target.y = max(target.y, ground(target.x, target.z) + 0.95)
     if (lead.lengthSq() === 0) lead.copy(target)
-    lead.lerp(target, 1 - exp(-dt * 2.2))
+    lead.lerp(target, 1 - exp(-dt * 1.4))
 
     let count = 0
     centre.set(0, 0, 0)
@@ -176,31 +168,32 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
       centre.divideScalar(count)
       flow.divideScalar(count)
     }
-    const radius = 0.17 + 0.065 * Math.cbrt(count)
+    // Sized so every fish has about the same room: an even, unhurried cloud.
+    const radius = 0.2 + 0.11 * Math.cbrt(count)
     const join = 0.55 + radius * 1.3
-    // Keep the reef stocked with lone fish until the shoal is full.
-    let wandering = 0
-    for (const f of fish) if (f.state === WANDER) wandering++
-    if (playing && wandering < 30 && random() < dt * 0.9) spawnGroup(camera, false)
+    // Until every fish has come, more small groups arrive and all of them join.
+    let arriving = 0
+    for (const f of fish) if (f.state === WANDER) arriving++
+    if (playing && arriving < 24 && random() < dt * 1.3) spawnGroup(camera)
 
-    const swirl = t * (resting ? 0.42 : 0.18)
+    const swirl = t * (resting ? 0.22 : 0.1)
     const cs = cos(swirl), sn = sin(swirl)
     for (const f of fish) {
       if (f.state === OFF) continue
-      // Anything left far behind (a sudden move of the view) comes back near.
-      if (playing && f.p.distanceToSquared(eye) > 144) {
-        if (f.state === SCHOOL) f.p.copy(lead).addScaledVector(f.offset, radius)
-        else f.state = OFF
-      }
-      if (f.state === OFF) continue
+      // Anything left far behind (a sudden turn of the view) swims back in from the side.
+      if (playing && f.p.distanceToSquared(lead) > 64) arrive(f, camera, random() < 0.5 ? -1 : 1, random())
       if (f.state === WANDER) {
-        // Lone fish potter around where they were, slowly.
-        const a = t * 0.3 + f.phase
-        f.want.set(f.home.x + 0.5 * cos(a) - f.p.x, f.home.y + 0.12 * sin(a * 1.7) - f.p.y, f.home.z + 0.35 * sin(a) - f.p.z).multiplyScalar(0.8)
-        f.want.clampLength(0, 0.3)
-        // A passing shoal draws lone fish in: the nearer it comes, the stronger the pull.
+        // Small groups come in together: the place each group circles drifts
+        // steadily towards the shoal, so they arrive as one and merge.
         const gap = f.p.distanceTo(lead)
-        if (playing && gap < 3.2) f.want.addScaledVector(diff.subVectors(lead, f.p).normalize(), 0.75 * (1 - smooth(gap, 0.8, 3.2)) + 0.25)
+        if (playing) {
+          diff.subVectors(lead, f.home)
+          const far = diff.length()
+          if (far > 1e-3) f.home.addScaledVector(diff, min(far, 0.85 * dt) / far)
+        }
+        const a = t * 0.3 + f.phase
+        f.want.set(f.home.x + 0.22 * cos(a) - f.p.x, f.home.y + 0.06 * sin(a * 1.7) - f.p.y, f.home.z + 0.16 * sin(a) - f.p.z).multiplyScalar(1.2)
+        f.want.clampLength(0, playing ? 1.1 : 0.3)
         if (playing && gap < join) {
           f.state = SCHOOL
           if (t - joinedAt > 0.3) {
@@ -212,15 +205,20 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
       } else {
         // Each fish swims to its own place in the turning cloud around the lead.
         const ox = f.offset.x * cs - f.offset.z * sn, oz = f.offset.x * sn + f.offset.z * cs
-        f.want.set(lead.x + ox * radius * 1.6 - f.p.x, lead.y + f.offset.y * radius - f.p.y, lead.z + oz * radius * 1.6 - f.p.z).multiplyScalar(1.5)
-        f.want.addScaledVector(diff.subVectors(flow, f.v), 0.35)
+        f.want.set(lead.x + ox * radius * 1.3 - f.p.x, lead.y + f.offset.y * radius * 1.25 - f.p.y, lead.z + oz * radius * 1.1 - f.p.z).multiplyScalar(1.5)
+        f.want.addScaledVector(diff.subVectors(flow, f.v), 0.6)
+        // Each keeps an even, gentle distance from its neighbours: a soft push, never a jolt.
+        const room = f.size * 1.8
         for (const o of fish) {
           if (o === f || o.state !== SCHOOL) continue
           diff.subVectors(f.p, o.p)
-          const d = diff.lengthSq(), room = f.size * 1.7
-          if (d < room * room) f.want.addScaledVector(diff, 0.012 / (d + 0.002))
+          const d = diff.lengthSq()
+          if (d < room * room && d > 1e-8) {
+            const r = Math.sqrt(d)
+            f.want.addScaledVector(diff, (0.9 * (room - r)) / (room * r))
+          }
         }
-        const fast = resting ? 0.55 : 1.15 + 0.5 * smooth(f.p.distanceTo(lead), radius * 2, radius * 6)
+        const fast = resting ? 0.5 : 0.9 + 0.45 * smooth(f.p.distanceTo(lead), radius * 2, radius * 6)
         f.want.clampLength(0, fast)
         if (!playing) f.want.addScaledVector(diff.copy(f.p).sub(eye).setY(0).normalize(), 0.4)
       }
@@ -239,13 +237,14 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
       const bearing = want > 1e-4 ? atan2(f.want.x, f.want.z) : f.heading
       let error = bearing - f.heading
       error = atan2(sin(error), cos(error))
-      const agility = 2.6 * min(1.25, Math.sqrt(0.2 / f.size))
-      f.turn += (clamp(2.4 * error, -agility, agility) - f.turn) * ease(3.4)
+      // Unhurried turns: a shoal that flows rather than darts.
+      const agility = 1.7 * min(1.25, Math.sqrt(0.2 / f.size))
+      f.turn += (clamp(1.8 * error, -agility, agility) - f.turn) * ease(2.2)
       f.heading += f.turn * dt
       const climb = want > 1e-4 ? -asin(clamp(f.want.y / want, -1, 1)) : 0
-      f.pitch += (clamp(climb * 0.8, -0.45, 0.45) - f.pitch) * ease(1.8)
+      f.pitch += (clamp(climb * 0.8, -0.4, 0.4) - f.pitch) * ease(1.2)
       const cruise = max(least, want) * (0.6 + 0.4 * cos(min(1.4, Math.abs(error))))
-      f.speed += (cruise - f.speed) * ease(1.8)
+      f.speed += (cruise - f.speed) * ease(1.3)
       const thrust = clamp(0.35 + 2.2 * max(0, cruise - f.speed) + 0.35 * Math.abs(f.turn) / agility + 0.5 * f.speed, 0.15, 1)
       f.stroke += (thrust - f.stroke) * ease(2.5)
       f.roll += (clamp(-0.32 * f.turn * f.speed / 0.5, -0.28, 0.28) - f.roll) * ease(2.2)
