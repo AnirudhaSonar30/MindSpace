@@ -106,19 +106,25 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
         // The air in front of the rock takes the sky's colour low down, but calmed:
         // with the sun low it keeps to a cool grey-blue rather than the orange of
         // the glow, and it never quite hides the far ridge, even in grey weather.
-        vec3 air=haze(view);
+        vec3 air=calmHaze(view,haze(view));
         float airLight=dot(air,vec3(.3,.59,.11)),lowSun=1.-smoothstep(-.04,.30,sunDirection.y);
         air=mix(air,airLight*vec3(.84,.94,1.12),.72*lowSun);
-        c.rgb=mix(c.rgb,air,min(.7,1.-exp(-away*mix(.5,.3,smoothstep(.15,-.02,sunDirection.y))*fog)));
+        // With the sun low or just set, the range stands darker than the glow behind
+        // it, as real mountains do: the air before it is dimmer, greyer and thinner,
+        // so the far rock never looks see-through and its foot never shines.
+        float twilight=max(lowSun*(1.-night*night),glowHour());
+        air=mix(air,airLight*vec3(.84,.94,1.12),.25*twilight)*mix(1.,.5,twilight);
+        c.rgb=mix(c.rgb,air,min(mix(.7,.42,twilight),1.-exp(-away*mix(.5,.3,smoothstep(.15,-.02,sunDirection.y))*fog)));
         // Kilometres of air soften and cool the far rock.
         c.rgb=mix(c.rgb,air,smoothstep(2500.,12000.,away)*.12*(1.-night));
         float y=max(0.,ray.y*away);
         float bank=.35+1.1*vnoise(vec2(atan(ray.x,-ray.z)*11.+time*.006,y*.004+time*.003));
         float mist=exp(-y/(22.+70.*rain+44.*night*bank))*smoothstep(900.,5200.,away)*mix(.16,.62*min(bank,1.15),night);
         // Low mist at the foot of the range stays dim in the hour after sunset,
-        // so the base never glows brighter than the sky above it.
-        c.rgb=mix(c.rgb,air*mix(1.,1.5,night)*mix(1.,.4,lowSun*(1.-night)),mist);
-        gl_FragColor=mirrored>.5?vec4(c.rgb*c.a,c.a):vec4(mix(skyColour(view,0.),c.rgb,c.a),1.);
+        // so the base never glows brighter than the sky above it; only moonlit
+        // night mist is brighter than the air.
+        c.rgb=mix(c.rgb,air*mix(1.,1.5,night*night*(1.-glowHour())),mist);
+        gl_FragColor=mirrored>.5?vec4(c.rgb*c.a,c.a):vec4(mix(calmHaze(view,skyColour(view,0.)),c.rgb,c.a),1.);
       }`,
   })
   const screen = new THREE.Mesh(strip, still)

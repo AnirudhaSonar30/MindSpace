@@ -108,7 +108,7 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         float sigma=sqrt(s2);
         float fresnel=.02+.98*pow(1.-nv,5.*exp(-2.69*sigma))/(1.+22.7*pow(sigma,1.5));
         vec3 r=reflect(-v,n);r.y=abs(r.y)+sigma*.55*(1.-nv);r=normalize(r);
-        vec3 above=skyColour(r,clamp(log2(1.+sigma*330.),0.,7.));
+        vec3 above=calmHaze(r,skyColour(r,clamp(log2(1.+sigma*330.),0.,7.)));
         // Mountains and boats come from a mirrored view, bent by the waves.
         vec2 screen=gl_FragCoord.xy/resolution;
         if(reflection>0.){
@@ -183,7 +183,8 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         // Night water is deep blue, never black: the whole sky shines into it a little.
         col+=night*vec3(.0030,.0082,.0165)*(.75+.5*thin+.35*smoothstep(-.4,.5,crest))*(1.-.5*fresnel);
         // Excess slant path is zero at nadir and grows towards the horizon.
-        vec3 air=haze(-v);
+        // Far water under the coast mirrors the dark land, not the glow above it.
+        vec3 air=calmHaze(-v,haze(-v))*mix(1.,.55,glowHour());
         float path=max(0.,dist-cameraPosition.y);
         float low=exp(-dist*fog)*(1.-.9*smoothstep(2500.,17000.,dist));
         if(flight>0.){

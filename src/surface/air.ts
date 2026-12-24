@@ -30,6 +30,17 @@ vec3 haze(vec3 d){
   if(tempest>0.)c=mix(c,vec3(.070,.096,.126)+gap(d,max(d.y,0.))*.55,tempest);
   return c;
 }
+// Around sunrise and sunset the sky's glow sits in a thin band on the horizon,
+// far brighter than anything near it. Air seen low over the water takes its
+// colour but never more light than the sky just above the ridges.
+// The hours of glow: from the start of twilight before dawn, through sunrise, and
+// back again at dusk. Deep night is outside them, whatever the sky's night level.
+float glowHour(){return smoothstep(-.45,-.2,sunAt.y)*(1.-smoothstep(.0,.3,sunAt.y));}
+vec3 calmHaze(vec3 d,vec3 h){
+  float low=glowHour();
+  vec3 above=haze(normalize(vec3(d.x,max(d.y,0.)+.12,d.z)));
+  return mix(h,min(h,above*1.1),low);
+}
 // Photographed skies, one for each part of the day, turned so that each one's
 // sun stands where ours does. Two are seen at once while the hours pass.
 vec2 photoAt(vec3 d,float turn){
@@ -83,6 +94,7 @@ vec3 seaScatter(){
   return vec3(.54,.76,1.)*dot(skyLight,vec3(.21,.72,.07))/PI;
 }
 vec3 offshore(vec3 d,vec3 mist){
+  mist=calmHaze(d,mist);
   float y=d.y+seaHorizon.x;
   float dusk=lowSun();
   if(dusk>0.){
@@ -93,7 +105,7 @@ vec3 offshore(vec3 d,vec3 mist){
   }
   if(y<0.){
     vec3 r=normalize(vec3(d.x,.004-.5*y,d.z));
-    vec3 reflected=skyColour(r,2.)*.86;
+    vec3 reflected=calmHaze(r,skyColour(r,2.))*.86;
     vec3 water=mix(reflected,seaScatter()*.32,dusk*.85);
     float depth=smoothstep(0.,mix(.024,.006,dusk),-y);
     return mix(mist,water,mix(.55,.92,dusk)*mix(1.,depth,seaHorizon.y));
