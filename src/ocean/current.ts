@@ -49,7 +49,7 @@ export function current(time: { value: number }, wake: THREE.Vector3[], light?: 
    response+=hit;
   }
  }
- // At night, and always in the blue dark, what the eye stirs answers with light.
+ // At night, what the eye stirs answers with light.
  float flash=max(night,dark)*min(1.,response)*smoothstep(.26,.8,key);
  float blur=1.-smoothstep(.18,1.15,d);
  float px=size*height*.5*projectionMatrix[1][1]/d;

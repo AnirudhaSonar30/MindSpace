@@ -35,9 +35,9 @@ export const stops = [
     y: 68,
   },
   {
-    name: 'The blue dark',
+    name: 'Open blue',
     depth: 1,
-    description: 'Small lights in the deep: lanternfish, sparks and a drifting colony',
+    description: 'Sunlight in open water, and a school of fish turning far off',
     x: 24,
     y: 80,
   },

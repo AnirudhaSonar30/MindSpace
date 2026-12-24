@@ -26,6 +26,9 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const scene = new THREE.Scene()
   const spiral = baitball(time, wake, deep.uniforms)
   scene.add(spiral.school)
+  // At the end of the way a larger school turns far off in the open blue:
+  // small with distance, slow, the one living thing in view.
+  const far = baitball(time, wake, deep.uniforms)
   const school = shoal(time, wake, deep.uniforms), neighbours = shoal(time, wake, deep.uniforms)
   const dust = current(time, wake, deep.uniforms)
   scene.add(dust.points)
@@ -145,6 +148,16 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
     holder.add(animal)
     scene.add(holder)
   }
+  {
+    const holder = new THREE.Group()
+    route(1, at, sight)
+    holder.rotation.y = facing(at, sight).yaw
+    holder.position.copy(at)
+    far.school.scale.setScalar(2.1)
+    far.school.position.set(1.5, 3.2, -3)
+    holder.add(far.school)
+    scene.add(holder)
+  }
   scene.traverse((o) => {
     const list = (o as THREE.Mesh).material
     for (const m of Array.isArray(list) ? list : list ? [list] : []) {
@@ -182,7 +195,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         if (disposed) return
         await visitor.prepare(renderer, camera)
         await pieces.load(yieldWork, pause)
-        for (const animal of [school, neighbours, spiral, ray]) {
+        for (const animal of [school, neighbours, spiral, far, ray]) {
           await yieldWork()
           if (disposed) return
           await animal.prepare(renderer, camera)
@@ -273,8 +286,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       const seen = (name: keyof typeof meetings) => met(meetings[name], depth)
-      const blue = smooth(depth, 0.9, 0.975)
-      dust.update(seen('dust'), height, blue)
+      dust.update(seen('dust'), height)
       bed.update(depth, camera.position, dt, aspect)
       visitor.update(aspect, arrival(1, depth, 0.51, 0.55, 0.576, 0.615, 5))
       for (const r of relay) {
@@ -291,6 +303,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         r.animal.update(smooth(r.fade, 0, 1))
       }
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
+      far.update(arrival(6, depth, 0.94, 0.985, 2, 3, 0))
       ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))
       return camera.rotation.y
     },
@@ -306,6 +319,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       dust.dispose()
       bed.dispose()
       spiral.dispose()
+      far.dispose()
       school.dispose()
       neighbours.dispose()
       visitor.dispose()

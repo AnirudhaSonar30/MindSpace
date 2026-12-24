@@ -18,7 +18,6 @@ import { veilAt } from './ocean/orbit'
 import { patience, rehearse } from './ocean/gentle'
 import { clock, type Part, type Weather } from './sky/clock'
 import { sunAt } from './sky/arc'
-import { film } from './deep/film'
 
 const { smoothstep, damp } = THREE.MathUtils
 // The moment on the sea's clock when the turtle crosses the reef in full view.
@@ -233,7 +232,6 @@ export function ocean(
   }
   let rhythm: SlowSwell = 'off'
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const blue = film(canvas)
   function aimCamera(dt: number) {
     const aspect = resolution.x / resolution.y, tall = 1 - smoothstep(aspect, 0.6, 1.35)
     const way = descent(depth.value), fly = controls.flight.value
@@ -337,7 +335,6 @@ export function ocean(
     if (birth < 0) above.field.storm.value = 1 - 0.3 * calm
     above.prepare(sky, dt, haste * (1 - 0.6 * calm), calm)
     deep.uniforms.shift.value.set(x, z - REEF_Z)
-    blue.update(d, time.value, paused || reduced.matches)
     marine.frame(d, aspect, dt, controls.yaw.value, h, {
       x: camera.position.x - x, y: camera.position.y + SEA, z: camera.position.z - z + REEF_Z,
       pitch: camera.rotation.x, yaw: camera.rotation.y, roll: camera.rotation.z, fov: camera.fov, hold: 1 - smoothstep(d, 0.47, 0.57), zoom: controls.zoom,
@@ -598,7 +595,6 @@ export function ocean(
       document.removeEventListener('visibilitychange', sync)
       flight?.exit()
       earth?.dispose()
-      blue.dispose()
       for (const part of [controls, above, sail, story, optics, wake, marine, deep, peek, renderer]) part.dispose()
     },
   }
