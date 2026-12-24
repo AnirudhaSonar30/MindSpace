@@ -165,7 +165,8 @@ export function water(time: { value: number }, depth: { value: number }, air: Re
     // Under water the colours follow how deep the eye really is.
     // Past the wall the eye drifts off into open water, and the light keeps going
     // after the rock has gone: the last stretch of the way ends in the blue dark.
-    const deep = uniforms.deepness.value = depth.value <= 0.5 ? depth.value : Math.max(likeDepth(SEA - line.eye.value.y), 0.86 + 0.14 * THREE.MathUtils.smoothstep(depth.value, 0.9, 1))
+    // Only past the wall; above it the colours follow the real depth alone.
+    const deep = uniforms.deepness.value = depth.value <= 0.5 ? depth.value : Math.max(likeDepth(SEA - line.eye.value.y), 0.86 * THREE.MathUtils.smoothstep(depth.value, 0.86, 0.92) + 0.14 * THREE.MathUtils.smoothstep(depth.value, 0.9, 1))
     const gone = n * (1 - 0.16 * THREE.MathUtils.smoothstep(deep, 0.68, 0.86))
     // All the light that falls on the sea now, against a clear late morning. The
     // eye adapts, so evening is dimmer below but never lost.
