@@ -1,0 +1,69 @@
+# Playbook: building calm, high-quality immersive websites
+
+What we learn while building MindSpace, written so the next community website
+(any subject) can be made faster and better. Update it whenever we learn something.
+
+## 1. The stack we use
+
+| Layer | What | Why |
+|---|---|---|
+| Build | Vite 6, TypeScript 5, React 18 for the interface | Fast dev server, small production bundles, typed code |
+| 3D | three.js (WebGL 2), our own shaders | Full control of water, light and sky; runs in every modern browser |
+| Models | glTF/GLB, meshopt compression, quantised meshes, WebP textures | Small downloads; three.js loads them natively |
+| Sound | Web Audio API; starts only after a tap | Browsers block autoplay; calm sites never surprise people with sound |
+| Voice | Kokoro-82M (Apache 2.0), run locally with `kokoro-js` | Free, no paid service, nothing sent anywhere |
+| Images and video | sharp (images), ffmpeg-static (video and audio) | Scriptable, repeatable asset processing |
+| Tests | Node test scripts + Playwright (real Chromium, desktop and iPhone sizes) | Catches broken layouts, slow frames and missing fallbacks |
+| Hosting | GitHub Pages from `main` | Free, simple |
+
+## 2. Where free, legal assets come from
+
+Always record the source and licence in `public/credits.html` and check the licence before use.
+
+| Need | Source | Licence notes |
+|---|---|---|
+| Sky photos (HDRI) | Poly Haven | CC0, no credit required (we credit anyway) |
+| Real terrain | South Tyrol open data (2.5 m terrain model, aerial photos) | CC0 |
+| Fish scans | ffish.asia / floraZia | CC0 |
+| Corals and reef | Sketchfab scans (Agisoft challenge, Patric Lengacher, others) | CC BY 4.0, credit each author |
+| Turtle, manta, whale | Digital Life 3D, UMass Amherst | CC BY-NC 4.0: **not for commercial use** |
+| Earth | NASA Blue Marble, GEBCO | Public domain |
+| Video | NOAA (public domain, credit NOAA), Wikimedia Commons (check each file) | Most Commons video is low resolution; check before planning around it |
+| Self-help guides | WHO "Doing What Matters in Times of Stress" | CC BY-NC-SA 3.0 IGO: link to it, don't copy it into a commercial product |
+| Helplines | findahelpline.com | Link to it |
+
+## 3. Lessons learned (with dates)
+
+- **Agree the idea before building.** Show a one-page sketch or picture first, then build one step at a time with before/after pictures (24 Dec 2026, after a lot of rework).
+- **Calm means light, distance and softness.** People find dark, deep water and big close creatures unsettling; fear of deep water comes from not being able to see. Keep water lit, show life small and far away, low contrast, no black (24 Dec 2026: two drawn dark deeps and five film versions were all rejected).
+- **Don't mix film into a rendered world.** Low-resolution footage looks blurry next to sharp 3D, and switching styles breaks the spell.
+- **Many fish calm people more than an empty tank.** Aquarium study, University of Exeter / Plymouth, 2015 (preliminary).
+- **Purpose beats prettiness.** The most-liked part was the plain "Need help now?" page, because it helps. Give every feature a clear job.
+- **Measure speed on mains power.** Below about 20% battery a Mac slows its graphics chip; compare old and new versions under the same conditions before calling something a regression.
+- **A very fast "finish" may be a failure.** Check exit codes and logs (e.g. the ChatGPT/Codex usage limit made jobs fail instantly).
+- **Phones first.** Test at 360, 390 and 320 px wide; check safe areas, text overlap and tap sizes.
+- **Images in contact sheets get cropped.** Resize with `fit: 'contain'` when judging layouts from tiled screenshots.
+
+## 4. Studying other sites (teardowns)
+
+How: open the site in Playwright, record network responses (models, textures, audio, video), take timed screenshots while scrolling, then note the story, pacing and techniques.
+
+### The Sea We Breathe (Blue Marine Foundation, Awwwards Site of the Day, Webby)
+- **Story:** a gentle landing ("Inhale, exhale"), then three short guided journeys, each with facts, a quiz and an action at the end.
+- **Look:** stylised 3D, soft mid-blue water, light shafts from above, haze, a distant shoal of many tiny fish. Never dark.
+- **Tech seen:** one WebGL canvas, KTX2 textures (water normals, caustics, sky map), very small GLB models (2 to 50 KB per fish), a matcap, dust and bubble sprites, MP4 video for some sections, WebM audio (background music, UI sounds) behind an "we use audio" gate.
+- **Takeaway:** small, simple assets plus great light and atmosphere beat heavy realism.
+
+### To study next
+Award-winning calm or nature sites from Awwwards and the Webbys, for example: Be Still & Still Moving (Groove Jones), Convex Seascape Survey, OceanX, and the meditation apps Calm, Headspace, Endel (adaptive sound) and Finch (companion character). For each: story structure, first 10 seconds, sound, how they show purpose, assets and sizes, phone behaviour.
+
+## 5. Checklist for a new community website
+
+1. One sentence: who it helps and how, in under five minutes.
+2. Research: what helps (sources), what people find calming or scary, three reference sites studied.
+3. A one-page visual plan, approved before building.
+4. Assets from the free sources above, licences recorded.
+5. Help and exit that never depend on 3D or sound; works with keyboard, screen readers and reduced motion; no streaks, scores or tracking.
+6. Build in small steps, each shown with before/after pictures.
+7. Test on real phones and with 5 to 10 real people; no invented results.
+8. Credits page and a short case study.
