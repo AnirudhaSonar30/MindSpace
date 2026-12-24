@@ -280,7 +280,7 @@ export function stars(renderer: THREE.WebGLRenderer, cover: { glsl: string; unif
     const { picture, feed, patience } = await import('../ocean/gentle.ts')
     if (disposed) return
     const phone = matchMedia('(pointer:coarse)').matches
-    async function use(name: string) {
+    async function show(name: string) {
       const map = await picture(base + name, { anisotropy: 1 })
       const old = uniforms.galaxy.value
       try {
@@ -293,12 +293,12 @@ export function stars(renderer: THREE.WebGLRenderer, cover: { glsl: string; unif
         } else if (old && old !== map) old.dispose()
       }
     }
-    await use(phone ? 'milkyway-small-phone.webp' : small ? 'milkyway-small.webp' : 'milkyway.webp')
+    await show(phone ? 'milkyway-small-phone.webp' : small ? 'milkyway-small.webp' : 'milkyway.webp')
     // Phones start light, then take the sharper sky quietly in the background,
     // so the Milky Way is crisp by the time anyone looks up at night.
     if (phone && !disposed)
       setTimeout(() => {
-        if (!disposed) use('milkyway-small.webp').catch(() => {})
+        if (!disposed) show('milkyway-small.webp').catch(() => {})
       }, 8000)
   }
   const ready = Promise.all([
