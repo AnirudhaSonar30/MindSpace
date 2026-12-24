@@ -674,9 +674,9 @@ main[data-ready] > .shore .choices > .ask { font: 400 clamp(19px, 1.5vw, 24px) /
   main[data-ready] > .shore .choices > .ask { font-size: 20px; }
 }
 
-/* The five answers, always in reach: a quiet row just under the header on
-   every screen, wrapping to two lines on narrow ones. In stillness it steps back
-   until wanted. */
+/* The five answers, always in reach but never in the way: one small button
+   under the header opens them. They fold away after a choice, on a dive, on
+   Escape or on a tap elsewhere. In stillness the button steps back until wanted. */
 .feelings {
   position: absolute;
   top: calc(var(--margin) + 58px);
@@ -689,13 +689,7 @@ main[data-ready] > .shore .choices > .ask { font: 400 clamp(19px, 1.5vw, 24px) /
   z-index: 3;
   transition: opacity 0.6s ease;
 }
-.feelings .ask {
-  margin: 0 6px 0 0;
-  font: 400 17px/1.2 var(--serif);
-  color: #fffdf5;
-  white-space: nowrap;
-  text-shadow: 0 1px 10px #04293fb0;
-}
+.feelings .askToggle,
 .feelings .feel {
   min-height: 36px;
   padding: 0 15px;
@@ -708,15 +702,25 @@ main[data-ready] > .shore .choices > .ask { font: 400 clamp(19px, 1.5vw, 24px) /
   white-space: nowrap;
   transition: background 0.3s;
 }
+.feelings .askToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  background: var(--milk);
+  color: var(--ink);
+  border-color: transparent;
+}
+.feelings .askToggle svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.feelings .feelList { display: contents; }
+.feelings[data-open='false'] .feelList { display: none; }
+.feelings[data-open='true'] .feel { animation: feelIn 0.35s ease both; }
+@keyframes feelIn { from { opacity: 0; translate: 0 -4px; } }
 .feelings .feel:hover,
 .feelings .feel:focus-visible { background: #0a2a40e0; }
-.feelings .feel.first { background: var(--milk); color: var(--ink); border-color: transparent; }
 .feelings[data-dim='true'] { opacity: 0.35; }
 .feelings[data-dim='true']:hover,
 .feelings[data-dim='true']:focus-within { opacity: 1; }
-@media (max-width: 1099px) and (min-width: 821px) {
-  .feelings .ask { display: none; }
-}
 @media (max-width: 820px), (max-aspect-ratio: 1) {
   .feelings {
     left: 0;
@@ -728,7 +732,8 @@ main[data-ready] > .shore .choices > .ask { font: 400 clamp(19px, 1.5vw, 24px) /
     flex-wrap: wrap;
     gap: 6px;
   }
-  .feelings .ask { display: none; }
+  .feelings .askToggle { flex-basis: auto; margin-right: 100vw; }
+  .feelings .askToggle,
   .feelings .feel { flex: none; min-height: 36px; padding: 0 13px; font-size: 12.5px; }
 }
 /* Out of the way, but kept in place so focus can come back to it. */

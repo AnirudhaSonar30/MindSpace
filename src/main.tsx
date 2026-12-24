@@ -100,6 +100,8 @@ export function Sanctuary() {
   const [night, moon] = useState(false)
   const [atlas, openAtlas] = useState(false)
   const [leading, setLeading] = useState(false)
+  // The five answers open from one small button; open at first on the shore.
+  const [asking, setAsking] = useState(true)
   const [ready, setReady] = useState(false)
   const [loading, load] = useState(false)
   const [shimmer, setShimmer] = useState(0.54)
@@ -174,6 +176,7 @@ export function Sanctuary() {
     setHelp(null)
     if (!helpButton.current?.isConnected)
       helpButton.current = document.querySelector('.filmHelp, .feelings .helpEntry')
+    if (helpButton.current?.closest('.feelings')) setAsking(true)
     giveFocus(helpButton)
   }
   const support = (
@@ -491,6 +494,25 @@ export function Sanctuary() {
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   }, [leading, help])
+  // The five answers fold away once the visitor dives, on Escape, or on a tap elsewhere.
+  useEffect(() => {
+    if (diving) setAsking(false)
+  }, [diving])
+  useEffect(() => {
+    if (!asking) return
+    const away = (e: PointerEvent) => {
+      if (!(e.target as Element).closest?.('.feelings')) setAsking(false)
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAsking(false)
+    }
+    addEventListener('pointerdown', away)
+    addEventListener('keydown', key)
+    return () => {
+      removeEventListener('pointerdown', away)
+      removeEventListener('keydown', key)
+    }
+  }, [asking])
   // How many fish follow, for tests only: never shown, never kept.
   useEffect(() => {
     if (!leading) return
@@ -727,8 +749,27 @@ export function Sanctuary() {
         <>
         {/* One question, five honest answers, on every screen. Each opens something
             already here; nothing chosen is stored, sent or used to guess a mood. */}
-        <div className="feelings" role="group" aria-labelledby="ask" data-dim={quiet} data-away={writing || !!help || atlas}>
-          <p id="ask" className="ask">What would help right now?</p>
+        <div className="feelings" data-open={asking} data-dim={quiet} data-away={writing || !!help || atlas}>
+          <button
+            className="askToggle"
+            aria-expanded={asking}
+            aria-controls="feel-list"
+            onClick={() => setAsking((v) => !v)}
+          >
+            <span id="ask">{asking ? 'What would help right now?' : 'What would help?'}</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path d={asking ? 'M3 7.5 6 4.5 9 7.5' : 'M3 4.5 6 7.5 9 4.5'} />
+            </svg>
+          </button>
+          <div
+            id="feel-list"
+            className="feelList"
+            role="group"
+            aria-labelledby="ask"
+            onClick={(e) => {
+              if ((e.target as Element).closest('.feel')) setAsking(false)
+            }}
+          >
           {!still && (
             <button
               ref={boatButton}
@@ -787,6 +828,7 @@ export function Sanctuary() {
               I just need a break
             </button>
           )}
+          </div>
         </div>
         </>
       )}
@@ -1142,7 +1184,10 @@ export function Sanctuary() {
             if (boatFromHelp.current) {
               boatFromHelp.current = false
               setHelp('return')
-            } else giveFocus(boatButton)
+            } else {
+              setAsking(true)
+              giveFocus(boatButton)
+            }
           }}
         />
       )}

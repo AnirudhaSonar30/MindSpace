@@ -50,6 +50,8 @@ await suite(async (open) => {
     const dialog = page.getByRole('dialog')
     const field = page.getByRole('textbox')
     const launch = button("My mind won't stop", page.locator('.feelings'))
+    const ask = page.locator('.feelings .askToggle')
+    if ((await ask.getAttribute('aria-expanded')) === 'false') await ask.click()
     await launch.click()
     await field.fill(marker)
     const note = await field.elementHandle()

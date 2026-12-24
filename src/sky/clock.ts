@@ -107,6 +107,10 @@ export function moonAt(u: number, out: number[]) {
   return out
 }
 
+// Seconds for the sky to pass from day to night, or back, when asked: slow
+// enough that sunset and twilight are seen rather than flashed past.
+const GLIDE = 15
+
 export function clock(seed = 1) {
   const weather: Weather = {
     name: 'fair',
@@ -195,13 +199,14 @@ export function clock(seed = 1) {
     const drift = 0.035 * Math.sin((Math.PI * time) / 285) ** 2 * (time < 285 ? 1 : 0)
     let turn = night ? 0.186 * glow + drift : daylight(time)
     let floor = night ? 0 : 1
-    const blend = ease(9, 0, glide)
+    const blend = ease(GLIDE, 0, glide)
     if (rising < 1) {
       turn = FIRST + (daylight(positions.morning) - FIRST) * rising
       floor = 0
     } else if (glide > 0) {
       turn = start + (turn - start) * blend
-      floor = night ? 1 - ease(0.88, 1, blend) : ease(0, 0.45, blend)
+      // The last of the twilight fades over the final third, never all at once.
+      floor = night ? 1 - ease(0.62, 1, blend) : ease(0, 0.45, blend)
     }
     sky.turn = wrap(turn)
     sky.hour = 24 * sky.turn
@@ -289,11 +294,13 @@ export function clock(seed = 1) {
     time = want ? 0 : positions.morning
     glide = 0
     rising = 1
+    // The day's clouds clear while the light goes, so the night arrives clear
+    // instead of daytime cumulus lingering, oddly lit, in the dark.
     if (want && forced !== true) {
-      if (stage >= 3 && stage <= 5) forecast(6)
-      else if (stage !== 6) forecast(0)
+      if (stage >= 3 && stage <= 5) forecast(6, true)
+      else if (stage !== 6) forecast(0, true)
     }
-    if (!at_once) glide = 9
+    if (!at_once) glide = GLIDE
     draw(0)
   }
   function rain(want: boolean | null) {

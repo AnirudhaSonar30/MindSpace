@@ -117,7 +117,7 @@ for (const night of [false, true])
     const v = numbers(c.sky)
     c.choose(!night)
     numbers(c.sky).forEach((x, j) => near(x, v[j]))
-    for (let k = 0; k < 540; k++) {
+    for (let k = 0; k < 900; k++) {
       const before = c.sky.sun.clone()
       c.update(1 / 60)
       assert.ok(before.distanceTo(c.sky.sun) < 0.025)

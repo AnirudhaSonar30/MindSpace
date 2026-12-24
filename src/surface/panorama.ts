@@ -96,20 +96,28 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
         // The picture ends in open sea on either side. The land runs down into the
         // water as a low, uneven headland instead of stopping at a straight edge.
         float side=min(st.x,1.-st.x),shore=${(-EYE / 5300 - LOW) / (HIGH - LOW)},
-          ridge=shore+(1.-shore)*pow(smoothstep(.004,.14,side),1.5)*(.72+.38*vnoise(vec2(st.x*60.,7.))+.18*vnoise(vec2(st.x*190.,3.)));
+          ridge=shore+(1.-shore)*pow(smoothstep(.003,.2,side),1.7)*(.58+.42*vnoise(vec2(st.x*38.,7.))+.24*vnoise(vec2(st.x*120.,3.))+.09*vnoise(vec2(st.x*400.,1.)));
         c.a*=smoothstep(0.,.006,side)*(1.-smoothstep(ridge-.006,ridge,st.y));
         if(c.a<.01)discard;
         vec3 view=normalize(seen-cameraPosition);
         // A glider that has come closer looks through less air.
         away=max(300.,away-nearer*max(0.,-ray.z));
         // Clear mountain air: the range keeps its own colour, and at sunset stands dark against the glow.
-        c.rgb=throughAir(c.rgb,view,away*mix(.5,.3,smoothstep(.15,-.02,sunDirection.y)));
+        // The air in front of the rock takes the sky's colour low down, but calmed:
+        // with the sun low it keeps to a cool grey-blue rather than the orange of
+        // the glow, and it never quite hides the far ridge, even in grey weather.
+        vec3 air=haze(view);
+        float airLight=dot(air,vec3(.3,.59,.11)),lowSun=1.-smoothstep(-.04,.30,sunDirection.y);
+        air=mix(air,airLight*vec3(.84,.94,1.12),.72*lowSun);
+        c.rgb=mix(c.rgb,air,min(.7,1.-exp(-away*mix(.5,.3,smoothstep(.15,-.02,sunDirection.y))*fog)));
         // Kilometres of air soften and cool the far rock.
-        c.rgb=mix(c.rgb,haze(view),smoothstep(2500.,12000.,away)*.12*(1.-night));
+        c.rgb=mix(c.rgb,air,smoothstep(2500.,12000.,away)*.12*(1.-night));
         float y=max(0.,ray.y*away);
         float bank=.35+1.1*vnoise(vec2(atan(ray.x,-ray.z)*11.+time*.006,y*.004+time*.003));
         float mist=exp(-y/(22.+70.*rain+44.*night*bank))*smoothstep(900.,5200.,away)*mix(.16,.62*min(bank,1.15),night);
-        c.rgb=mix(c.rgb,haze(view)*mix(1.,1.5,night),mist);
+        // Low mist at the foot of the range stays dim in the hour after sunset,
+        // so the base never glows brighter than the sky above it.
+        c.rgb=mix(c.rgb,air*mix(1.,1.5,night)*mix(1.,.4,lowSun*(1.-night)),mist);
         gl_FragColor=mirrored>.5?vec4(c.rgb*c.a,c.a):vec4(mix(skyColour(view,0.),c.rgb,c.a),1.);
       }`,
   })

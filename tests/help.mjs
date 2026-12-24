@@ -2,6 +2,12 @@ import { suite } from './site.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
+// The five answers open from one small button.
+async function openAsk(pg) {
+  const t = pg.locator('.feelings .askToggle')
+  if ((await t.getAttribute('aria-expanded')) === 'false') await t.click()
+}
+
 // Help never depends on the 3D world, on JavaScript, or on finishing anything.
 await suite(async (open) => {
   // The help page works with JavaScript switched off.
@@ -60,6 +66,7 @@ await suite(async (open) => {
     }
     await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y)
   }
+  await openAsk(page)
   await geometry('shore')
   const trigger = page.getByRole('button', { name: 'I feel tense' })
   await trigger.focus()
@@ -121,6 +128,7 @@ await suite(async (open) => {
   await geometry('Atlas', '.chart')
   await check(page.locator('.chart'))
   await page.keyboard.press('Escape')
+  await openAsk(page)
   await page.locator('.feelings .first').click()
   await page.locator('.letter[open]').waitFor()
   await geometry('Paper Boat', '.letter')
@@ -153,6 +161,7 @@ await suite(async (open) => {
   assert(!/help|carry|nothing/i.test(stored), 'Help choices must not be stored')
   await finish()
   const fallback = await open({ reduce: true, fallback: true })
+  await openAsk(fallback.page)
   const shore = fallback.page.locator('.feelings .helpEntry')
   await shore.focus()
   await fallback.page.keyboard.press('Enter')

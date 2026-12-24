@@ -6,6 +6,10 @@ import { PACE } from './ocean/genesis'
 const FILM_END = 22.3 / PACE
 
 export function tide(onFailure: () => void, onReady: () => void) {
+  // On iPhone the ring/silent switch mutes web audio unless the page asks to
+  // play as media, like a music app (Safari 16.4+; ignored elsewhere).
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  if (session) session.type = 'playback'
   const ctx = new AudioContext({ sampleRate: 32000 })
   const cancel = new AbortController()
   let stopped = false,

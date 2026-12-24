@@ -441,9 +441,11 @@ export function ocean(
     trial = null
     if (Math.abs(fps - ceiling) > 5) ceiling = 0
     steady = fps > 50 || ceiling ? steady + 1 : 0
-    if (fps < 42 && !ceiling && quality > 0.5) {
+    // On phones the picture never drops so low that it looks soft.
+    const floor = modest ? 0.6 : 0.5
+    if (fps < 42 && !ceiling && quality > floor) {
       trial = { fps, quality }
-      quality = Math.max(0.5, quality - 0.15)
+      quality = Math.max(floor, quality - 0.15)
       steady = 0
       size()
     } else if (steady >= 4 && quality < best) {
@@ -488,8 +490,10 @@ export function ocean(
   function size() {
     // Keep DOM at native resolution. On high-density phones start at 75%
     // of device resolution, then let sustained frame times set the scale.
-    const density = modest ? Math.min(2.25, Math.max(1.75, devicePixelRatio * .75)) : 2
-    const scale = quality * Math.min(devicePixelRatio, density, Math.sqrt((modest ? 1550000 : 3400000) / (innerWidth * innerHeight)))
+    // Phones start at about 80% of their real sharpness; the governor below
+    // only softens the picture if frames are genuinely slow.
+    const density = modest ? Math.min(2.5, Math.max(1.85, devicePixelRatio * .8)) : 2
+    const scale = quality * Math.min(devicePixelRatio, density, Math.sqrt((modest ? 2100000 : 3400000) / (innerWidth * innerHeight)))
     if (resolution.x === Math.floor(innerWidth * scale) && resolution.y === Math.floor(innerHeight * scale)) return
     renderer.setSize(innerWidth * scale, innerHeight * scale, false)
     renderer.getDrawingBufferSize(resolution)

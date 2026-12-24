@@ -336,7 +336,8 @@ nav:focus-within span {
 .chapter {
   position: absolute;
   left: var(--edge);
-  top: calc(var(--margin) + 68px);
+  /* Below the header and the "What would help?" button, never over them. */
+  top: calc(var(--margin) + 112px);
   font: 400 clamp(30px, 3.3vw, 56px)/1.2 var(--serif);
   text-shadow: 0 2px 15px #0313249c;
   animation: chapter 4.4s both;
@@ -823,7 +824,7 @@ main[data-ready='false'] > :not(.loader, canvas) {
     font-size: 12px;
   }
   .chapter {
-    top: 56px;
+    top: 104px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
