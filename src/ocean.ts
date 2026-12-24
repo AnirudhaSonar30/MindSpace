@@ -36,7 +36,11 @@ export function ocean(
   onBirth?: (seconds: number, held: number) => void,
   mountains = false,
 ) {
-  const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true })
+  // Probe the same canvas with Three's attributes. A missing context is an
+  // expected fallback, before Three installs listeners and logs an error.
+  const options = { powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true } as const
+  if (!canvas.getContext('webgl2', { ...options, alpha: true })) throw Error('WebGL unavailable')
+  const renderer = new THREE.WebGLRenderer({ canvas, ...options })
   if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) {
     renderer.dispose()
     throw Error('Floating point rendering unavailable')
@@ -337,13 +341,17 @@ export function ocean(
     if (birth < 0) above.field.storm.value = 1 - 0.3 * calm
     above.prepare(sky, dt, haste * (1 - 0.6 * calm), calm)
     deep.uniforms.shift.value.set(x, z - REEF_Z)
-    blue.update(d, time.value, paused || reduced.matches)
+    blue.update(d, time.value, paused || suspended || reduced.matches)
     marine.frame(d, aspect, dt, controls.yaw.value, h, {
       x: camera.position.x - x, y: camera.position.y + SEA, z: camera.position.z - z + REEF_Z,
       pitch: camera.rotation.x, yaw: camera.rotation.y, roll: camera.rotation.z, fov: camera.fov, hold: 1 - smoothstep(d, 0.47, 0.57), zoom: controls.zoom,
     })
     study?.track(dt)
     deep.update(renderer, wet)
+    if (d > .82) {
+      const { x, y, z } = deep.uniforms.wide.value
+      blue.water(x, y, z, night.value)
+    }
     if (wet && !study) marine.cast(renderer)
     // Where daylight ends, the visitor has a light of their own. It looks where they look.
     const { lamp, aimed } = deep.uniforms, tall = Math.tan((marine.camera.fov * Math.PI) / 360)
@@ -494,6 +502,7 @@ export function ocean(
   }
   function resize() { size(); render(0) }
   function sync() {
+    blue.update(depth.value, time.value, paused || suspended || reduced.matches)
     cancelAnimationFrame(frame)
     last = performance.now()
     if (ready && !suspended && !paused && !document.hidden) frame = requestAnimationFrame(draw)

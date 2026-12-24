@@ -66,6 +66,16 @@ async function pose(query: string) {
     await crossing(!!terrainPose && (!!at.lift || !!at.place))
     await scene.pose(at)
   }
+  // A still pose has no subsequent animation frame to wait for decoding.
+  if (at.depth > .88 && !opening) {
+    const film = document.querySelector('.deep-film')
+    if (film && !film.classList.contains('decoded')) await new Promise<void>(resolve => {
+      const done = () => { observer.disconnect(); clearTimeout(timer); resolve() }
+      const observer = new MutationObserver(() => { if (film.classList.contains('decoded')) done() })
+      const timer = window.setTimeout(done, 32000)
+      observer.observe(film, { attributes: true, attributeFilter: ['class'] })
+    })
+  }
   document.documentElement.dataset.done = query
 }
 Object.assign(window, { pose, scene })

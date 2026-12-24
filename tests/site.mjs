@@ -21,6 +21,7 @@ export async function suite(run) {
       fallback = false,
       opening = false,
       studio,
+      query,
       setup,
     } = {}) {
       const page = await browser.newPage({
@@ -62,7 +63,7 @@ export async function suite(run) {
         }
       })
       await setup?.(page)
-      await page.goto(base + (studio ? 'src/studio.html?' + studio : ''), {
+      await page.goto(base + (studio ? 'src/studio.html?' + studio : query ? '?' + query : ''), {
         waitUntil: 'domcontentloaded',
       })
       if (studio)

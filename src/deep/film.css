@@ -1,0 +1,73 @@
+/* Shared by the shore, the still fallback and studio. */
+.deep-film {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  background: var(--water, #052040);
+  background: color-mix(in srgb, var(--tint) var(--mix, 0%), var(--water, #052040));
+}
+[data-lab] .deep-film {
+  z-index: 0;
+}
+.deep-picture, .deep-film::after {
+  position: absolute;
+  inset: 0;
+}
+.deep-film::after {
+  content: '';
+  background: radial-gradient(ellipse at center, transparent 42%, #01081730 100%);
+}
+.deep-film video, .deep-film img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: var(--grade);
+}
+.deep-film .soft-edge {
+  --falloff: transparent, black 16%, black 84%, transparent;
+  -webkit-mask-image: linear-gradient(to right, var(--falloff)), linear-gradient(var(--falloff));
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, var(--falloff)), linear-gradient(var(--falloff));
+  mask-composite: intersect;
+}
+.deep-film .visit {
+  opacity: 0;
+  mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50%, black 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50%, black 55%, transparent 100%);
+}
+/* Dark animals in lit blue water lie on it as they are, feathered at the edges. */
+.deep-film[data-blend='normal'] .visit {
+  mix-blend-mode: normal;
+  -webkit-mask-image: radial-gradient(ellipse 62% 66%, black 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 66%, black 30%, transparent 100%);
+}
+/* With no filmed loop the drawn sea shows through between visitors. */
+.deep-film[data-loop='none'] {
+  background: transparent;
+}
+.deep-film[data-loop='none']::after {
+  content: none;
+}
+body:has(main[data-still='true']) {
+  height: 300vh;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main .deep-film.decoded { animation: deep-arrival 650ms ease; }
+  .deep-film video {
+    width: 104%;
+    height: 104%;
+    inset: -2%;
+    transform: translate(var(--sway, 0), var(--sink, 0));
+  }
+}
+@keyframes deep-arrival {
+  from { opacity: 0; }
+}
