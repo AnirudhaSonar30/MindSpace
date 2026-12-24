@@ -42,6 +42,8 @@ Always record the source and licence in `public/credits.html` and check the lice
 - **Measure speed on mains power.** Below about 20% battery a Mac slows its graphics chip; compare old and new versions under the same conditions before calling something a regression.
 - **A very fast "finish" may be a failure.** Check exit codes and logs (e.g. the ChatGPT/Codex usage limit made jobs fail instantly).
 - **Phones first.** Test at 360, 390 and 320 px wide; check safe areas, text overlap and tap sizes.
+- **Never hand-draw natural things in code.** A drawn cartoon fish, a 2D sand garden and a tide pool with painted pebbles and procedural light were all rejected as cheap and ugly next to the scanned, photographic ocean (24 Dec 2026). Use real scans, photo-scanned CC0 assets or the existing scene.
+- **Research before building, every time.** Study the best and most popular examples and the evidence for what helps, write it down here, pick on evidence, show a picture, then build. This rule is in `CLAUDE.md` so every session follows it.
 - **Images in contact sheets get cropped.** Resize with `fit: 'contain'` when judging layouts from tiled screenshots.
 
 ## 4. Studying other sites (teardowns)
