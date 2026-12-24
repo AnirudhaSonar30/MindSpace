@@ -6,7 +6,6 @@ import { DriftControls, MotionButton } from './DriftControls'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ocean } from './ocean'
-import { film } from './deep/film'
 import { depthAtScroll, scrollAtDepth } from './deep/plan'
 import { tide } from './tide'
 import './ocean.css'
@@ -381,40 +380,6 @@ export function Sanctuary() {
       window.removeEventListener('keydown', escapeOpening)
     }
   }, [forming])
-  // The still shore has no renderer to drive the film or its clock.
-  const fallbackPause = useRef<(stop: boolean) => void>()
-  useEffect(() => {
-    if (!still || !canvas.current) return
-    const blue = film(canvas.current)
-    let depth = 0, seconds = 0, last = 0, frame = 0, stopped = true
-    function draw(now: number) {
-      if (last && !stopped) seconds += Math.min(.1, (now - last) / 1000)
-      last = now
-      blue.update(depth, seconds, stopped)
-      if (depth > .88 && !stopped && !motion.matches) frame = requestAnimationFrame(draw)
-    }
-    function refresh() {
-      cancelAnimationFrame(frame)
-      last = 0
-      const span = document.documentElement.scrollHeight - innerHeight
-      depth = depthAtScroll(span > 0 ? scrollY / span : 0)
-      dive(depth > .88)
-      draw(performance.now())
-    }
-    fallbackPause.current = value => { stopped = value; refresh() }
-    window.addEventListener('scroll', refresh, { passive: true })
-    window.addEventListener('resize', refresh)
-    motion.addEventListener('change', refresh)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', refresh)
-      window.removeEventListener('resize', refresh)
-      motion.removeEventListener('change', refresh)
-      fallbackPause.current = undefined
-      blue.dispose()
-    }
-  }, [still])
-  useEffect(() => fallbackPause.current?.(paused || helping), [still, paused, helping])
   // In stillness the weather settles by itself, slowly, and eases back after.
   useEffect(() => scene.current?.slowSwell(swell), [swell, ready])
   useEffect(() => scene.current?.settle(resting), [resting, ready])
@@ -864,7 +829,7 @@ export function Sanctuary() {
         </div>
         <a className="needHelp inline" href="./help.html">Need help now?</a>
       </section>
-      {(!still || diving) && (
+      {!still && (
         <button
           className="journey"
           onClick={() => {
@@ -884,7 +849,7 @@ export function Sanctuary() {
           </svg>
         </button>
       )}
-      {!still && diving && !quiet && !drifting && (
+      {diving && !quiet && !drifting && (
         <div className="chapter" key={zone} data-zone={zone}>
           <small>0{zone + 1} / 06</small>
           {night && zone === 0 ? 'Moonlight' : stops[zone].name}
@@ -1031,7 +996,7 @@ export function Sanctuary() {
             Mix
           </button>
         )}
-        {(!still || (diving && !motion.matches)) && (
+        {!still && (
           <button className="pause" onClick={() => (drifting ? freeze(!frozen) : pause(!paused))}>
             <span aria-hidden="true">{paused || frozen ? '▷' : 'Ⅱ'}</span>
             {paused || frozen ? 'Resume' : 'Pause'}
