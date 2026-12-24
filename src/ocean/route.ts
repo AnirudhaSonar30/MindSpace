@@ -30,7 +30,7 @@ export const stops = [
   {
     name: 'Blue ravine',
     depth: 0.834,
-    description: 'A southern right whale and her calf crossing a submerged canyon',
+    description: 'A submerged canyon falling away into the blue',
     x: 57,
     y: 68,
   },

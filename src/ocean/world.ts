@@ -1,6 +1,5 @@
 import { baitball } from './baitball'
 import { turtle } from './turtle'
-import { whales } from './whales'
 import { current } from './current'
 import { reef } from '../reef/reef'
 import { kit } from '../reef/kit'
@@ -32,18 +31,11 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const school = shoal(time, wake, deep.uniforms), neighbours = shoal(time, wake, deep.uniforms)
   const dust = current(time, wake, deep.uniforms)
   scene.add(dust.points)
-  const pod = whales(time, deep.uniforms)
-  // The pair loop out over the drop-off beyond the arch, seen broadside through
-  // it from the ravine. They have moved on before the eye reaches the lip.
-  const waters = new THREE.Group()
-  waters.position.set(0, -4.6, 0)
-  waters.add(pod.group)
   // The blue dark waits where the way ends, out past the wall.
   route(0.985, at0, look0)
   const dark = abyss(time, { at: at0, ahead: look0.sub(at0).setY(0).normalize() })
   scene.add(dark.group)
   let rested = 0
-  scene.add(waters)
   const visitor = turtle(time, deep.uniforms)
   scene.add(visitor.mesh)
   const ray = manta(time, deep.uniforms)
@@ -197,7 +189,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         if (disposed) return
         await visitor.prepare(renderer, camera)
         await pieces.load(yieldWork, pause)
-        for (const animal of [school, neighbours, spiral, ray, pod]) {
+        for (const animal of [school, neighbours, spiral, ray]) {
           await yieldWork()
           if (disposed) return
           await animal.prepare(renderer, camera)
@@ -312,7 +304,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       }
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
       ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))
-      pod.update(aspect, arrival(4, depth, 0.79, 0.825, 0.852, 0.868, 5))
       return camera.rotation.y
     },
     render(renderer: THREE.WebGLRenderer) {
@@ -330,7 +321,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       spiral.dispose()
       school.dispose()
       neighbours.dispose()
-      pod.dispose()
       visitor.dispose()
       ray.dispose()
     },
