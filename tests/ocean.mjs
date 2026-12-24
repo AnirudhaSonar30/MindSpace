@@ -12,7 +12,7 @@ await suite(async (open) => {
   await state('deep', true)
   const rail = page.locator('nav[aria-label="Ocean locations"] button')
   assert.equal(await rail.count(), 5)
-  for (let i = 1; i < 6; i++) {
+  for (let i = 1; i < 5; i++) {
     if (i > 1) await rail.nth(i).click()
     await page.locator('nav button[aria-current="location"]').and(rail.nth(i)).waitFor()
   }
