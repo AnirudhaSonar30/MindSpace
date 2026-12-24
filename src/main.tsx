@@ -1,5 +1,6 @@
 import type { SlowSwell } from './surface/waves'
 import { Letter } from './Letter'
+import { SandGarden } from './SandGarden'
 import { lines, years, PACE } from './ocean/genesis'
 import { ages } from './Ages'
 import { DriftControls, MotionButton } from './DriftControls'
@@ -11,6 +12,7 @@ import { tide } from './tide'
 import './ocean.css'
 import './arrival.css'
 import './shore.css'
+import './garden.css'
 import { driftDepth } from './ocean/drift'
 
 import { stops, nearestStop, railProgress } from './ocean/route'
@@ -99,6 +101,7 @@ export function Sanctuary() {
   const [resting, rest] = useState(false)
   const [night, moon] = useState(false)
   const [atlas, openAtlas] = useState(false)
+  const [garden, openGarden] = useState(false)
   const [ready, setReady] = useState(false)
   const [loading, load] = useState(false)
   const [shimmer, setShimmer] = useState(0.54)
@@ -181,6 +184,12 @@ export function Sanctuary() {
       <a className="needHelp" href="./help.html">Need help now?</a>
     </div>
   )
+  // The ocean rests while the sand garden is open.
+  useEffect(() => {
+    if (!garden) return
+    scene.current?.suspend(true)
+    return () => scene.current?.suspend(false)
+  }, [garden])
   useLayoutEffect(() => {
     if (!helping) return
     const dialog = panel.current!
@@ -688,7 +697,7 @@ export function Sanctuary() {
         <>
         {/* One question, five honest answers, on every screen. Each opens something
             already here; nothing chosen is stored, sent or used to guess a mood. */}
-        <div className="feelings" role="group" aria-labelledby="ask" data-dim={quiet} data-away={writing || !!help || atlas}>
+        <div className="feelings" role="group" aria-labelledby="ask" data-dim={quiet} data-away={writing || !!help || atlas || garden}>
           <p id="ask" className="ask">What would help right now?</p>
           {!still && (
             <button
@@ -776,6 +785,17 @@ export function Sanctuary() {
               >
                 <Compass />
                 Atlas
+              </button>
+              <button
+                onClick={() => {
+                  setMix(false)
+                  openGarden(true)
+                }}
+              >
+                <svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true">
+                  <path d="M1 6q4.5-3 9 0t9 0M1 11q4.5-3 9 0t9 0M1 16q4.5-3 9 0t9 0" />
+                </svg>
+                Sand garden
               </button>
               {!paused && (
                 <button
@@ -1181,6 +1201,15 @@ export function Sanctuary() {
       )}
       {spoken && !help && (
         <p className="spoken" aria-live="polite">{spoken}</p>
+      )}
+      {garden && (
+        <SandGarden
+          support={support}
+          close={() => {
+            openGarden(false)
+            giveFocus(explore)
+          }}
+        />
       )}
       {atlas && (
         <Chart support={support} active={zone} night={night} close={() => openAtlas(false)} select={navigate} />
