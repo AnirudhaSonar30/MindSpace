@@ -345,7 +345,25 @@ export function tide(onFailure: () => void, onReady: () => void) {
       up = next
       mix()
     },
-    accent(_x: number) {},
+    // A fish joins the shoal: one soft, low note from a five-note scale, so
+    // any that overlap agree. x across the screen, 0..1, picks the note.
+    accent(x: number) {
+      if (stopped) return
+      const scale = [196, 220, 246.94, 293.66, 329.63, 392, 440]
+      const f = scale[Math.max(0, Math.min(scale.length - 1, Math.floor(x * scale.length)))]
+      const now = ctx.currentTime
+      for (const [ratio, level, length] of [[1, 0.05, 2.6], [2, 0.012, 1.2]]) {
+        const tone = ctx.createOscillator()
+        tone.frequency.value = f * ratio
+        const env = ctx.createGain()
+        env.gain.setValueAtTime(0, now)
+        env.gain.linearRampToValueAtTime(level, now + 0.04)
+        env.gain.exponentialRampToValueAtTime(0.0001, now + length)
+        tone.connect(env).connect(fx)
+        tone.start(now)
+        tone.stop(now + length + 0.05)
+      }
+    },
     cue(kind: PaperCue, strength: number) {
       if (!stopped) cues?.cue(kind, strength)
     },

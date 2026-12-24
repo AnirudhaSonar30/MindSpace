@@ -1,5 +1,6 @@
 import { baitball } from './baitball'
 import { turtle } from './turtle'
+import { leader } from '../life/leader'
 import { current } from './current'
 import { reef } from '../reef/reef'
 import { kit } from '../reef/kit'
@@ -33,6 +34,10 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const dust = current(time, wake, deep.uniforms)
   scene.add(dust.points)
   const visitor = turtle(time, deep.uniforms)
+  // Lead the shoal: the reef's own fish, following the visitor when asked.
+  const game = leader(time, wake, deep.uniforms)
+  scene.add(game.group)
+  let leading = 0
   scene.add(visitor.mesh)
   const ray = manta(time, deep.uniforms)
   const bed = reef(time, night, wake, deep)
@@ -91,6 +96,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   // Average directions on both sides of each stop, without moving the eye.
   // The longer window anticipates the turn over the drop-off.
   const smooth = THREE.MathUtils.smoothstep
+  const clamp01 = (v: number) => THREE.MathUtils.clamp(v, 0, 1)
   const directions = Array.from({ length: 531 }, (_, i) => {
     route(WAY_FROM + i / 1000, at, sight)
     return facing(at, sight)
@@ -195,7 +201,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         if (disposed) return
         await visitor.prepare(renderer, camera)
         await pieces.load(yieldWork, pause)
-        for (const animal of [school, neighbours, spiral, far, ray]) {
+        for (const animal of [school, neighbours, spiral, far, ray, game]) {
           await yieldWork()
           if (disposed) return
           await animal.prepare(renderer, camera)
@@ -208,6 +214,16 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         pieces.group.visible = true
       })())
     },
+    // The shoal game: start or end it, and where the visitor points.
+    lead(on: boolean, joined?: (x: number) => void) {
+      game.play(on, joined)
+    },
+    point(x: number, y: number) {
+      game.point(x, y)
+    },
+    get shoal() {
+      return game.size
+    },
     look(x: number, y: number) {
       aim.set(x, y)
     },
@@ -218,6 +234,8 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         early = false
         presence.fill(0)
         last = -1
+        leading = 0
+        game.update(0, 0, camera)
         return yaw
       }
       if (!Number.isFinite(entered)) entered = time.value
@@ -304,6 +322,9 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       }
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
       far.update(arrival(6, depth, 0.94, 0.985, 2, 3, 0))
+      // The shoal fades in when the game begins and out a while after it ends.
+      leading = clamp01(leading + (game.playing ? dt / 1.2 : -dt / 4))
+      game.update(fixed ? 0 : smooth(leading, 0, 1), dt, camera)
       ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))
       return camera.rotation.y
     },
@@ -323,6 +344,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       school.dispose()
       neighbours.dispose()
       visitor.dispose()
+      game.dispose()
       ray.dispose()
     },
   }

@@ -56,8 +56,9 @@ export function ocean(
   const { night } = light
   // One clock moves the sun, the moon, the stars and the weather.
   const hours = clock(1 + Math.floor(Math.random() * 1e9)), sky = hours.sky
-  let suspended = false
-  const controls = lookout(canvas, () => paused || suspended)
+  let suspended = false, leading = false
+  // While the visitor leads the shoal, a drag leads the fish rather than turning the view.
+  const controls = lookout(canvas, () => paused || suspended || leading)
   let flight: ReturnType<typeof import('./surface/terrain').crossing> | undefined
   // Preview only. One mesh per resident tile, including hidden fallback parents.
   if (reveal) Object.defineProperty(canvas, 'crossing', {
@@ -396,6 +397,7 @@ export function ocean(
     if (canvas.dataset.looking === 'true' || paused || birth >= 0) return
     const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight
     aim.set(u - 0.5, v - 0.5)
+    if (leading) marine.point(u - 0.5, v - 0.5)
     if (e.pointerType !== 'mouse') return
     if (depth.value > 0.46) {
       wake.disturb(u, v, false)
@@ -410,6 +412,7 @@ export function ocean(
     const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight
     if (depth.value > 0.46) {
       wake.disturb(u, v, true)
+      if (leading) marine.point(u - 0.5, v - 0.5)
       ripple[next++ % ripple.length].set(u, v, time.value)
     } else if (!touchWater(u, v, true)) return
     onTouch(u)
@@ -568,6 +571,8 @@ export function ocean(
     rain(value: boolean) { hours.rain(value || null); if (paused) still() },
     light(night: boolean) { if (dark !== night) { dark = night; hours.choose(night, paused) } if (paused) still() },
     suspend(value: boolean) { suspended = value; sync() },
+    lead(on: boolean, joined?: (x: number) => void) { leading = on; marine.lead(on, joined) },
+    get shoal() { return marine.shoal },
     slowSwell(value: SlowSwell) { rhythm = value },
     settle(value: boolean) { settling = value },
     // Height of the eye above the sea, for sound.

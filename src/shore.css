@@ -733,3 +733,34 @@ main[data-ready] > .shore .choices > .ask { font: 400 clamp(19px, 1.5vw, 24px) /
 }
 /* Out of the way, but kept in place so focus can come back to it. */
 .feelings[data-away='true'] { visibility: hidden; }
+
+/* Leading the shoal: the page holds still, and a finger leads the fish
+   instead of scrolling. A short hint, then only the sea and a way to stop. */
+html.leading, body:has([data-leading='true']) { overflow: hidden; }
+html.leading main > canvas { touch-action: none; cursor: default; }
+.leadStop { opacity: 0.8; }
+.leadHint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom) + 110px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--edge));
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: #06223a99;
+  color: var(--milk);
+  font: 400 clamp(16px, 1.4vw, 20px)/1.35 var(--serif);
+  text-align: center;
+  pointer-events: none;
+  animation: leadHint 9s ease forwards;
+}
+@keyframes leadHint {
+  0% { opacity: 0; }
+  10%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .leadHint { animation: none; }
+}

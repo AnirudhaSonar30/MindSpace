@@ -1,6 +1,5 @@
 import type { SlowSwell } from './surface/waves'
 import { Letter } from './Letter'
-import { TidePool } from './TidePool'
 import { lines, years, PACE } from './ocean/genesis'
 import { ages } from './Ages'
 import { DriftControls, MotionButton } from './DriftControls'
@@ -12,7 +11,6 @@ import { tide } from './tide'
 import './ocean.css'
 import './arrival.css'
 import './shore.css'
-import './pool.css'
 import { driftDepth } from './ocean/drift'
 
 import { stops, nearestStop, railProgress } from './ocean/route'
@@ -101,7 +99,7 @@ export function Sanctuary() {
   const [resting, rest] = useState(false)
   const [night, moon] = useState(false)
   const [atlas, openAtlas] = useState(false)
-  const [pool, openPool] = useState(false)
+  const [leading, setLeading] = useState(false)
   const [ready, setReady] = useState(false)
   const [loading, load] = useState(false)
   const [shimmer, setShimmer] = useState(0.54)
@@ -184,12 +182,6 @@ export function Sanctuary() {
       <a className="needHelp" href="./help.html">Need help now?</a>
     </div>
   )
-  // The ocean rests while the tide pool is open.
-  useEffect(() => {
-    if (!pool) return
-    scene.current?.suspend(true)
-    return () => scene.current?.suspend(false)
-  }, [pool])
   useLayoutEffect(() => {
     if (!helping) return
     const dialog = panel.current!
@@ -472,6 +464,43 @@ export function Sanctuary() {
       hide(false)
     }
   }, [gliding, still])
+  // Lead the shoal: go to the shoal, hide the controls, hold the page still,
+  // and let the visitor's finger or mouse lead the fish.
+  function beginLead() {
+    setMix(false)
+    navigate(3)
+    hide(true)
+    setLeading(true)
+    document.documentElement.classList.add('leading')
+    scene.current?.lead(true, (x) => audio.current?.accent(x))
+  }
+  function endLead() {
+    scene.current?.lead(false)
+    document.documentElement.classList.remove('leading')
+    setLeading(false)
+    hide(false)
+    giveFocus(explore)
+  }
+  // Registered once per game, so a re-render from another Escape handler
+  // cannot swap it out in the middle of the key press.
+  useEffect(() => {
+    if (!leading || help) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') endLead()
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [leading, help])
+  // How many fish follow, for tests only: never shown, never kept.
+  useEffect(() => {
+    if (!leading) return
+    const root = document.documentElement
+    const tick = setInterval(() => (root.dataset.shoal = String(scene.current?.shoal ?? 0)), 1000)
+    return () => {
+      clearInterval(tick)
+      delete root.dataset.shoal
+    }
+  }, [leading])
   function navigate(i: number) {
     scene.current?.center()
     drift(false)
@@ -584,6 +613,7 @@ export function Sanctuary() {
       data-resting={resting}
       data-raining={raining}
       data-gliding={gliding}
+      data-leading={leading}
       data-drifting={drifting}
       data-still={still}
       data-ready={ready}
@@ -697,7 +727,7 @@ export function Sanctuary() {
         <>
         {/* One question, five honest answers, on every screen. Each opens something
             already here; nothing chosen is stored, sent or used to guess a mood. */}
-        <div className="feelings" role="group" aria-labelledby="ask" data-dim={quiet} data-away={writing || !!help || atlas || pool}>
+        <div className="feelings" role="group" aria-labelledby="ask" data-dim={quiet} data-away={writing || !!help || atlas}>
           <p id="ask" className="ask">What would help right now?</p>
           {!still && (
             <button
@@ -786,19 +816,15 @@ export function Sanctuary() {
                 <Compass />
                 Atlas
               </button>
-              <button
-                onClick={() => {
-                  setMix(false)
-                  openPool(true)
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                  <circle cx="10" cy="10" r="2" />
-                  <circle cx="10" cy="10" r="5.5" />
-                  <circle cx="10" cy="10" r="9" />
-                </svg>
-                Tide pool
-              </button>
+              {!paused && (
+                <button className="leadLink" onClick={() => beginLead()}>
+                  <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true">
+                    <path d="M2 8c3-4 7-4 10 0-3 4-7 4-10 0Zm10 0 4-3v6Z" />
+                    <path d="M14 3c1.5-1.6 3.4-1.6 5 0-1.6 1.6-3.5 1.6-5 0Zm0 10c1.5-1.6 3.4-1.6 5 0-1.6 1.6-3.5 1.6-5 0Z" />
+                  </svg>
+                  Lead the shoal
+                </button>
+              )}
               {!paused && (
                 <button
                   className="driftLink"
@@ -1034,6 +1060,14 @@ export function Sanctuary() {
           </div>
         </div>
       )}
+      {leading && (
+        <>
+          <p className="leadHint" role="status">Move slowly, and lone fish will join you. Rest, and the shoal circles you.</p>
+          <button className="stop leadStop" onClick={endLead}>
+            ◻ Stop leading
+          </button>
+        </>
+      )}
       {drifting && quiet && (
         <DriftControls
           seconds={seconds}
@@ -1203,15 +1237,6 @@ export function Sanctuary() {
       )}
       {spoken && !help && (
         <p className="spoken" aria-live="polite">{spoken}</p>
-      )}
-      {pool && (
-        <TidePool
-          support={support}
-          close={() => {
-            openPool(false)
-            giveFocus(explore)
-          }}
-        />
       )}
       {atlas && (
         <Chart support={support} active={zone} night={night} close={() => openAtlas(false)} select={navigate} />

@@ -45,6 +45,12 @@ export async function specimens() {
   return list
 }
 
+// One loading of the scans per light, shared by the reef fish and the shoal game.
+export function catalogue(light: Light) {
+  if (!catalogues.has(light)) catalogues.set(light, specimens().catch(() => new Map()))
+  return catalogues.get(light)!
+}
+
 export const vertex = `
 uniform float time;
 uniform vec3 wake[5],visitor;
@@ -238,12 +244,7 @@ export function fish(
   async function setup(renderer: T.WebGLRenderer, eye: T.Camera) {
     if (!light) return
     camera = eye
-    if (!catalogues.has(light))
-      catalogues.set(
-        light,
-        specimens().catch(() => new Map()),
-      )
-    const list = await catalogues.get(light)!
+    const list = await catalogue(light)
     // While the specimens are unavailable the original forked-tail loft still
     // receives the same caustics and flock steering as a finished scan.
     const substitute = shape.clone().rotateY(-Math.PI / 2)
