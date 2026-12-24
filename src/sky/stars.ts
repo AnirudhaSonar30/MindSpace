@@ -64,9 +64,11 @@ vec3 dust(vec2 uv,float crowd){
 }
 vec3 milkyWay(vec3 direction,float lod){
   vec2 uv=galaxyUV(direction);
-  // The photograph gives the glow and the dust lanes; its own tiny stars are
-  // softened away so the points that show are the real, catalogued stars.
-  vec3 a=textureLod(galaxy,uv,max(lod,1.7)).rgb;
+  // Kept at full sharpness, so the dust lanes and glow stay crisp; only the
+  // fine sprinkle of the photograph's own faint stars is turned down, so the
+  // catalogued stars and their constellations lead.
+  vec3 a=textureLod(galaxy,uv,lod).rgb;
+  if(lod<=0.){vec3 soft=textureLod(galaxy,uv,1.6).rgb;a=soft+.85*(a-soft);}
   // Clouds of dust stand out better against the glow right around them.
   if(lod<=0.)a=max(a+.85*(a-textureLod(galaxy,uv,4.5).rgb),0.);
   // The long exposure keeps its own colours: amber in the crowded core, blue
@@ -77,8 +79,8 @@ vec3 milkyWay(vec3 direction,float lod){
   vec3 tint=pow(light/max(.0012,density),vec3(.85));
   tint*=mix(vec3(.60,.82,1.30),vec3(1.12,.95,.76),smoothstep(.010,.13,density));
   vec3 sky=.8*tint*strength*starlight;
-  // A light touch of the faintest stars, for texture only.
-  if(lod<=0.)sky+=.16*dust(uv,min(density*3.,.25))*smoothstep(.10,.75,starlight);
+  // The faintest stars, sharp points but fewer than a photograph would show.
+  if(lod<=0.)sky+=.55*dust(uv,min(density*4.,.3))*smoothstep(.10,.75,starlight);
   return sky*skyEdge(uv)*starlight*smoothstep(.01,.20,direction.y);
 }
 vec3 sparse(vec3 direction){
@@ -129,7 +131,7 @@ void main(){
   float mag=info.x, k=info.y, seed=info.z;
   // Only the stars an eye picks out from a dark beach, so the real
   // constellations read clearly instead of drowning in a crowd.
-  if(mag>5.) return;
+  if(mag>5.6) return;
   float air=exp(-5.*d.y);
   float t=seconds*(3.+fract(seed*9.)*3.);
   float wave=.5*sin(t+seed)+.31*sin(t*1.73+seed*4.)+.19*sin(.61*t+seed*7.);
@@ -277,16 +279,27 @@ export function stars(renderer: THREE.WebGLRenderer, cover: { glsl: string; unif
     // Keep the catalogue helpers usable in Node without the browser loaders.
     const { picture, feed, patience } = await import('../ocean/gentle.ts')
     if (disposed) return
-    const map = await picture(base + (matchMedia('(pointer:coarse)').matches ? 'milkyway-small-phone.webp' : small ? 'milkyway-small.webp' : 'milkyway.webp'), { anisotropy: 1 })
-    try {
-      if (!disposed) await feed(renderer, map, pause ?? patience(() => true))
-      if (!disposed) uniforms.galaxy.value = map
-    } finally {
-      if (uniforms.galaxy.value !== map) {
-        map.dispose()
-        map.image?.close?.()
+    const phone = matchMedia('(pointer:coarse)').matches
+    async function use(name: string) {
+      const map = await picture(base + name, { anisotropy: 1 })
+      const old = uniforms.galaxy.value
+      try {
+        if (!disposed) await feed(renderer, map, pause ?? patience(() => true))
+        if (!disposed) uniforms.galaxy.value = map
+      } finally {
+        if (uniforms.galaxy.value !== map) {
+          map.dispose()
+          map.image?.close?.()
+        } else if (old && old !== map) old.dispose()
       }
     }
+    await use(phone ? 'milkyway-small-phone.webp' : small ? 'milkyway-small.webp' : 'milkyway.webp')
+    // Phones start light, then take the sharper sky quietly in the background,
+    // so the Milky Way is crisp by the time anyone looks up at night.
+    if (phone && !disposed)
+      setTimeout(() => {
+        if (!disposed) use('milkyway-small.webp').catch(() => {})
+      }, 8000)
   }
   const ready = Promise.all([
     fetch(base + 'stars.bin')

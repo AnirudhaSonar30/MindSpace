@@ -1,0 +1,161 @@
+MindSpace · Infinite Ocean — sources and licences
+© 2026 Anirudha Sonar · MindSpace. All rights reserved.
+Third-party materials below remain under their own licences.
+
+MUSIC AND FIELD RECORDINGS
+
+reverie (https://archive.org/details/sb_reverie)
+Scott Buckley · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) Full piece, AAC conversion, gain and filtering in playback.
+
+Moonlight (https://archive.org/details/Scott_Buckley-moonlight)
+Scott Buckley · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) Full piece, AAC conversion, gain and filtering in playback.
+
+Niaqornat, Grønland - Waves of the eastern beach (https://archive.org/details/aporee_20198_23510)
+jochumsen@yah... · Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/) Excerpt, AAC conversion, gain, filtering and crossfades or short cues.
+
+Sea, pebble beach, White Sea, Russia - Sea, pebble beach. (https://archive.org/details/aporee_24913_28907)
+Nikolaj Terent'ev · CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/) Excerpt, AAC conversion, gain, filtering and crossfades or short cues.
+
+Mladinska 2, Maribor, Slovenia - several meters long paper with typed words (https://archive.org/details/aporee_18222_21170)
+OR poiesis · Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/) Excerpt, AAC conversion, gain, filtering and crossfades or short cues.
+
+city walls, Novigrad, Croatia - eavesdropping: rain, drops, waves, wind (https://archive.org/details/aporee_14786_17244)
+Petra Kapš · Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/) Excerpt, AAC conversion, gain, filtering and crossfades or short cues.
+
+MOUNTAINS
+
+The shape and photographs of the Odle / Geisler and Langkofel / Sassolungo groups in the Dolomites come from open data published by the Autonomous Province of Bozen/Bolzano, South Tyrol (CC0). The land you can glide over is built from its 2.5 m digital terrain model and its 2023 aerial photographs, fetched from the province's public map services.
+
+EARTH
+
+NASA Blue Marble Next Generation, July 2004. Land height and sea floor depth come from GEBCO, as published by NASA Earth Observatory (public domain).
+
+Image: NASA Earth Observatory.
+
+We resized and recompressed the planet’s cloud map from Solar System Scope (https://www.solarsystemscope.com/textures/) (CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)).
+
+THE NIGHT SKY
+
+The Milky Way comes from Deep Star Maps 2020 by the NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.
+
+Star positions, magnitudes and colours come from the Yale Bright Star Catalogue, fifth edition.
+
+The Moon uses the colour map from the CGI Moon Kit by NASA’s Scientific Visualization Studio. LRO/LROC data: NASA/GSFC/Arizona State University.
+
+METHODS
+
+Our sky model draws on the work of E. Bruneton and F. Neyret (2008) and S. Hillaire (2020) to calculate how sunlight scatters through the atmosphere.
+
+SKY, ROCK AND SAND
+
+Poly Haven (https://polyhaven.com) provided the sky photographs and surface textures under CC0. The skies by day, at golden hour, sunset and dusk are Kloofendal 48d Partly Cloudy, Evening Road 01, Belfast Sunset and Qwantani Dusk 2, photographed by Greg Zaal, Sergej Majboroda and Dimitrios Savva, with sky edits by Jarod Guest.
+
+Kloofendal 48d Partly Cloudy (Pure Sky), Namaqualand Boulder 05, Coral Mud 01, Sand 03, Rock Face, Rock Face 03 and Cliff Side.
+
+CORALS
+
+The Smithsonian’s National Museum of Natural History laser-scanned these specimens. We restored their colour and simplified the models.
+
+Thesea rubra
+
+Hydnophora mayori
+
+Turbinaria heronensis
+
+Pavona maldivensis
+
+Distichopora violacea
+
+Pocillopora nobilis
+
+Acropora schmitti
+
+Acropora diomedeae
+
+Porites lobata centralis
+
+Pavona cactus
+
+Diploria labyrinthiformis
+
+Favia matthaii
+
+LIVING REEFS
+
+Sponges on ledges (https://sketchfab.com/3d-models/a209e75ac3224b6fbdea473225564930) by Patric Lengacher, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). We isolated one face, reshaped the edges, corrected colour and baked new maps.
+These scans are licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). We scaled and simplified the scans, adjusted the colours and baked new surface maps.
+
+Underwater Terrain - #AgisoftNatureChallenge (https://sketchfab.com/3d-models/underwater-terrain-agisoftnaturechallenge-56296264dad244eab43874fe8f419f99) by yuma.jp
+
+Coral, Okinawa - #AgisoftNatureChallenge (https://sketchfab.com/3d-models/coral-okinawa-agisoftnaturechallenge-e170488423964924b6bf344c00332cf0) by yuma.jp
+
+Elkhorn Coral / Acropora palmata (https://sketchfab.com/3d-models/elkhorn-coral-acropora-palmata-ce0fdf05ab8c4a0e94015cf3798cbc45) by Patric Lengacher
+
+Pillar Coral (SCTLD) / Dendrogyra cylindricus (https://sketchfab.com/3d-models/pillar-coral-sctld-dendrogyra-cylindricus-9bffdf5527ef44efbc388aff747de9b2) by Patric Lengacher
+
+Coral Habitat Complexity: Black Point 09/14/16 (https://sketchfab.com/3d-models/coral-habitat-complexity-black-point-091416-779161d1f4254e20a66f349c3414ab9a) by Lauren Olinger PhD
+
+Great Star Coral (SCTLD) / Montastrea cavernosa (https://sketchfab.com/3d-models/great-star-coral-sctld-montastrea-cavernosa-4df3355143f8471189c8856daccaffc2) by Patric Lengacher
+
+Giant Barrel Sponge (https://sketchfab.com/3d-models/giant-barrel-sponge-14302a1d886d415c926476185dc64c85) by Patric Lengacher
+
+Long Ledges reef community (https://sketchfab.com/3d-models/long-ledges-reef-community-8c4b2599d2e0468298f755972e083114) by Matt Doggett
+
+Underwater Coral Reef Photogrametry 3D Scan (https://sketchfab.com/3d-models/underwater-coral-reef-photogrametry-3d-scan-ef94bf857d2a4af5b3691d19d57baaaa) by VIVID REALITY
+
+MARINE LIFE
+
+The Digital Life 3D project at the University of Massachusetts Amherst created the juvenile green sea turtle, manta ray and southern right whale models (CC BY-NC 4.0). These three models may not be used commercially.
+Fish specimens by ffish.asia / floraZia.com (CC0). Animal models and licences
+
+
+ANIMAL MODELS AND REEF SCANS
+Digital Life 3D project, University of Massachusetts Amherst, CC BY-NC 4.0
+https://creativecommons.org/licenses/by-nc/4.0/
+
+Model 72B juvenile green sea turtle
+Model 84A manta ray feeding
+Model 55A southern right whale
+
+We compressed the models and textures, adapted their animation and materials,
+and scaled them for this scene. These three models may not be used commercially.
+
+Fish specimens
+ffish.asia / floraZia.com, CC0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Living reefs — CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+We scaled and simplified the scans, adjusted the colours and baked new surface maps.
+
+Underwater Terrain - #AgisoftNatureChallenge — yuma.jp
+https://sketchfab.com/3d-models/underwater-terrain-agisoftnaturechallenge-56296264dad244eab43874fe8f419f99
+
+Coral, Okinawa  - #AgisoftNatureChallenge — yuma.jp
+https://sketchfab.com/3d-models/coral-okinawa-agisoftnaturechallenge-e170488423964924b6bf344c00332cf0
+
+Elkhorn Coral / Acropora palmata — Patric Lengacher
+https://sketchfab.com/3d-models/elkhorn-coral-acropora-palmata-ce0fdf05ab8c4a0e94015cf3798cbc45
+
+Pillar Coral (SCTLD) / Dendrogyra cylindricus — Patric Lengacher
+https://sketchfab.com/3d-models/pillar-coral-sctld-dendrogyra-cylindricus-9bffdf5527ef44efbc388aff747de9b2
+
+Coral Habitat Complexity: Black Point 09/14/16 — Lauren Olinger PhD
+https://sketchfab.com/3d-models/coral-habitat-complexity-black-point-091416-779161d1f4254e20a66f349c3414ab9a
+
+Great Star Coral (SCTLD) / Montastrea cavernosa — Patric Lengacher
+https://sketchfab.com/3d-models/great-star-coral-sctld-montastrea-cavernosa-4df3355143f8471189c8856daccaffc2
+
+Giant Barrel Sponge — Patric Lengacher
+https://sketchfab.com/3d-models/giant-barrel-sponge-14302a1d886d415c926476185dc64c85
+
+Long Ledges reef community — Matt Doggett
+https://sketchfab.com/3d-models/long-ledges-reef-community-8c4b2599d2e0468298f755972e083114
+
+Underwater Coral Reef Photogrametry 3D Scan — VIVID REALITY
+https://sketchfab.com/3d-models/underwater-coral-reef-photogrametry-3d-scan-ef94bf857d2a4af5b3691d19d57baaaa
+
+Sponges on ledges — Patric Lengacher, CC BY 4.0
+https://sketchfab.com/3d-models/a209e75ac3224b6fbdea473225564930
+https://creativecommons.org/licenses/by/4.0/
+We isolated one face, reshaped the edges, corrected colour and baked new maps.
