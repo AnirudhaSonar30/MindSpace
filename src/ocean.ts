@@ -396,7 +396,8 @@ export function ocean(
     if (canvas.dataset.looking === 'true' || paused || birth >= 0) return
     const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight
     aim.set(u - 0.5, v - 0.5)
-    if (e.pointerType !== 'mouse') return
+    // A finger on the glass leads the companion fish, without turning the view.
+    if (e.pointerType !== 'mouse') return marine.point(u - 0.5, v - 0.5)
     if (depth.value > 0.46) {
       wake.disturb(u, v, false)
       // In the dark a moving hand leaves a trail of living light.
@@ -410,6 +411,7 @@ export function ocean(
     const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight
     if (depth.value > 0.46) {
       wake.disturb(u, v, true)
+      marine.point(u - 0.5, v - 0.5)
       ripple[next++ % ripple.length].set(u, v, time.value)
     } else if (!touchWater(u, v, true)) return
     onTouch(u)
