@@ -1,0 +1,77 @@
+/* The tide pool fills the screen: the water, a few words at the top, two quiet
+   buttons at the bottom, and the way to help always there. */
+.pool {
+  padding: 0;
+  border: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  background: #bfe3e4;
+  color: #fffdf5;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.pool::backdrop { background: #bfe3e4; }
+/* The ocean's canvas rules (hidden until ready, behind the page) are not for the pool. */
+.pool .water {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  z-index: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+.pool .water:focus-visible { outline: 3px solid #fffdf5; outline-offset: -6px; }
+.poolTop {
+  position: absolute;
+  top: var(--margin);
+  left: var(--edge);
+  pointer-events: none;
+  text-shadow: 0 1px 12px #0b3a4a99;
+}
+.poolTop h2 {
+  margin: 0;
+  font: normal clamp(30px, 3.4vw, 48px)/1 var(--serif);
+  letter-spacing: -0.03em;
+}
+.poolTop p { margin: 8px 0 0; font: 400 15px/1.4 DM, sans-serif; }
+.poolActions {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom, 24px) + 18px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+.poolActions button {
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 40px;
+  border: 1px solid #ffffff55;
+  background: #0b3a4a66;
+  color: #fffdf5;
+  font: 500 14px/1 DM, sans-serif;
+  white-space: nowrap;
+}
+.poolActions button.primary { background: var(--milk); color: var(--ink); border-color: transparent; }
+.poolFallback {
+  position: absolute;
+  inset: 40% var(--edge) auto;
+  text-align: center;
+  color: #0b3a4a;
+  font: 400 18px/1.4 var(--serif);
+}
+.pool > .supportLinks {
+  position: absolute;
+  top: var(--margin);
+  right: var(--edge);
+  text-shadow: 0 1px 10px #0b3a4a99;
+}
+@media (max-width: 560px) {
+  .poolActions { bottom: calc(var(--bottom, 16px) + 10px); }
+  .poolActions button { padding: 0 16px; font-size: 13px; }
+  .pool > .supportLinks { top: auto; bottom: calc(var(--bottom, 16px) + 70px); left: 0; right: 0; }
+}
