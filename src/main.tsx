@@ -671,6 +671,7 @@ export function Sanctuary() {
       data-forming={forming}
       data-night={night}
       data-deep={diving}
+      data-quiet={quiet}
     >
       <canvas
         hidden={still}
@@ -1191,13 +1192,13 @@ export function Sanctuary() {
         </button>
       )}
       <footer>
-        <button className="sound" onClick={toggle} aria-pressed={sound} aria-busy={loading}>
+        <button className="sound" onClick={toggle} aria-pressed={sound} aria-busy={loading} title={'Sound ' + (sound ? 'on' : 'off')}>
           <svg ref={meter} width="26" height="24" aria-hidden="true">
             {[5, 12, 19, 9, 16, 6].map((h, i) => (
               <path key={i} d={`M${3 + i * 4} ${12 - h / 2}v${h}`} />
             ))}
           </svg>
-          Sound {sound ? 'on' : 'off'}
+          <span className="label">Sound {sound ? 'on' : 'off'}</span>
         </button>
         {sound && (
           <button className="mixButton" ref={mixer} aria-expanded={mix} onClick={() => setMix(!mix)}>
@@ -1205,9 +1206,9 @@ export function Sanctuary() {
           </button>
         )}
         {!still && (
-          <button className="pause" onClick={() => (drifting ? freeze(!frozen) : pause(!paused))}>
+          <button className="pause" onClick={() => (drifting ? freeze(!frozen) : pause(!paused))} title={paused || frozen ? 'Resume' : 'Pause'}>
             <span aria-hidden="true">{paused || frozen ? '▷' : 'Ⅱ'}</span>
-            {paused || frozen ? 'Resume' : 'Pause'}
+            <span className="label">{paused || frozen ? 'Resume' : 'Pause'}</span>
           </button>
         )}
         <button
@@ -1220,7 +1221,7 @@ export function Sanctuary() {
             setMix(false)
           }}
         >
-          {quiet ? 'Show controls' : !diving && !still ? 'Enter stillness' : 'Hide controls'}
+          <span className="label">{quiet ? 'Show controls' : !diving && !still ? 'Enter stillness' : 'Hide controls'}</span>
           <svg width="18" height="18" aria-hidden="true">
             <path d="M1 6V1H6M12 1H17V6M17 12V17H12M6 17H1V12" />
           </svg>
