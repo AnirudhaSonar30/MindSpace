@@ -1,6 +1,5 @@
 import { baitball } from './baitball'
 import { turtle } from './turtle'
-import { companion } from '../life/companion'
 import { current } from './current'
 import { reef } from '../reef/reef'
 import { kit } from '../reef/kit'
@@ -34,9 +33,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const dust = current(time, wake, deep.uniforms)
   scene.add(dust.points)
   const visitor = turtle(time, deep.uniforms)
-  // A small pufferfish keeps the visitor company all the way down.
-  const friend = companion(time, wake, deep.uniforms)
-  scene.add(friend.group)
   scene.add(visitor.mesh)
   const ray = manta(time, deep.uniforms)
   const bed = reef(time, night, wake, deep)
@@ -111,7 +107,7 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
     return sum
   })
   const view = new THREE.Vector2(), target = new THREE.Vector2()
-  const presence = new Float32Array(8)
+  const presence = new Float32Array(7)
   let last = -1, lastTime = -1
   // The ball turns a few metres ahead of the eye, out in the blue.
   spiral.school.position.z = 3.6
@@ -198,7 +194,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         await bed.planted
         if (disposed) return
         await visitor.prepare(renderer, camera)
-        await friend.prepare(renderer, camera)
         await pieces.load(yieldWork, pause)
         for (const animal of [school, neighbours, spiral, far, ray]) {
           await yieldWork()
@@ -213,12 +208,8 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         pieces.group.visible = true
       })())
     },
-    point(x: number, y: number, tap = false) {
-      friend.point(x, y, tap)
-    },
     look(x: number, y: number) {
       aim.set(x, y)
-      friend.point(x, y)
     },
     frame(depth: number, aspect: number, dt: number, yaw: number, height: number, pose?: Pose) {
       now = depth
@@ -227,7 +218,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         early = false
         presence.fill(0)
         last = -1
-        friend.update(0, camera, aspect)
         return yaw
       }
       if (!Number.isFinite(entered)) entered = time.value
@@ -314,7 +304,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       }
       spiral.update(arrival(2, seen('spiral'), 0.57, 0.634, 0.724, 0.769, 4))
       far.update(arrival(6, depth, 0.94, 0.985, 2, 3, 0))
-      friend.update(arrival(7, depth, 0.525, 0.56, 2, 3, 1.5), camera, aspect)
       ray.update(aspect, arrival(3, seen('ray'), 0.616, 0.65, 0.69, 0.747, 8))
       return camera.rotation.y
     },
@@ -334,7 +323,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       school.dispose()
       neighbours.dispose()
       visitor.dispose()
-      friend.dispose()
       ray.dispose()
     },
   }

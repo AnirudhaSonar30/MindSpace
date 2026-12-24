@@ -73,10 +73,7 @@ export function skin(
  void main(){
    // Stable coverage preserves opaque depth and the water distance in alpha.
    float cover=presence;
-   #if defined(COMPANION)
-   // The companion swims close by design; it fades only right at the lens.
-   cover*=smoothstep(.32,.55,distance(cameraPosition,site));
-   #elif !defined(STUDIO_CLOSE)
+   #ifndef STUDIO_CLOSE
    cover*=smoothstep(1.2,2.2,distance(cameraPosition,site));
    #endif
    if(cover<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;

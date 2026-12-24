@@ -701,16 +701,15 @@ main[data-ready] > .shore .choices > .ask { font: 400 clamp(19px, 1.5vw, 24px) /
   padding: 0 15px;
   border: var(--line);
   border-radius: 40px;
-  background: #0823384d;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  /* No backdrop blur: over a moving 3D picture it is redrawn every frame. */
+  background: #0a2a40a6;
   color: #fffdf5;
   font: 500 13px/1 DM, sans-serif;
   white-space: nowrap;
   transition: background 0.3s;
 }
 .feelings .feel:hover,
-.feelings .feel:focus-visible { background: #08233899; }
+.feelings .feel:focus-visible { background: #0a2a40e0; }
 .feelings .feel.first { background: var(--milk); color: var(--ink); border-color: transparent; }
 .feelings[data-dim='true'] { opacity: 0.35; }
 .feelings[data-dim='true']:hover,
