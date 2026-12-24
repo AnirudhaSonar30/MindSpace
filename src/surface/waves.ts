@@ -178,7 +178,7 @@ export function waves(time: { value: number }, pause: Pause) {
     swellPhase: { value: swell.map(() => new THREE.Vector2()) },
     move0: { value: fields[0].textures[0] }, move1: { value: fields[1].textures[0] },
     slope0: { value: fields[0].textures[1] }, slope1: { value: fields[1].textures[1] }, slope2: { value: fields[2].textures[1] },
-    bands: sizes,
+    bands: sizes, activeBands: { value: bands.length },
   }
   // Raised while the mountains rise; 1 is ordinary weather.
   const storm = { value: 1 }
@@ -206,8 +206,13 @@ export function waves(time: { value: number }, pause: Pause) {
       for (const s of swell) { const p = s.x * x + s.z * z + phase(s), c = amplitude(s) * (Math.cos(p) + 0.32 * Math.sin(2 * p)); a += c * s.x; b += c * s.z }
       return out.set(-a * storm.value, 1, -b * storm.value)
     },
-    draw(renderer: THREE.WebGLRenderer) {
+    draw(renderer: THREE.WebGLRenderer, count = bands.length) {
       swell.forEach((s, i) => { uniforms.swellPhase.value[i].set(phase(s), 0); uniforms.swell.value[i].z = amplitude(s) * storm.value })
+      // Independent FFT bands occupy adjacent N-wide strips. Restrict both
+      // ping-pong viewports so inactive strips never run the butterfly passes.
+      uniforms.activeBands.value = count
+      if (!count) return
+      for (const target of ping) target.viewport.z = count * N
       let from = 0
       quad.material = evolve
       renderer.setRenderTarget(ping[0]); renderer.render(scene, camera)
@@ -220,7 +225,10 @@ export function waves(time: { value: number }, pause: Pause) {
       }
       quad.material = finish
       finish.uniforms.a.value = ping[from].textures[0]; finish.uniforms.b.value = ping[from].textures[1]
-      fields.forEach((f, i) => { finish.uniforms.band.value = i; finish.uniforms.chop.value = bands[i].chop; renderer.setRenderTarget(f); renderer.render(scene, camera) })
+      for (let i = 0; i < count; i++) {
+        finish.uniforms.band.value = i; finish.uniforms.chop.value = bands[i].chop
+        renderer.setRenderTarget(fields[i]); renderer.render(scene, camera)
+      }
       renderer.setRenderTarget(null)
     },
     dispose() { for (const x of [...ping, ...fields, initial, evolve, pass, finish, quad.geometry]) x.dispose() },

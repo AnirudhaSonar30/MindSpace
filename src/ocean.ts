@@ -71,7 +71,7 @@ export function ocean(
         tiles.push({ x: p.getX(0), z: p.getZ(0), step: p.getX(1) - p.getX(0),
           height: (i: number) => p.getY(i), mask: mesh.visible ? mesh.material.uniforms.refined.value.toArray() : null })
       }
-      return { x, y, z, modest, speed: controls.speed, yaw: controls.yaw.value, tiles }
+      return { passes: structuredClone(above.profile), width: resolution.x, height: resolution.y, x, y, z, modest, speed: controls.speed, yaw: controls.yaw.value, tiles }
     },
   })
   let glideGeneration = 0

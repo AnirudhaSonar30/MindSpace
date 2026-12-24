@@ -47,7 +47,7 @@ function instrument() {
   }
 
   const stats = window.crossingStats = {
-    frames: [], peak: 0, clearance: Infinity, ridge: 0, climbed: false, water: false,
+    phases: {}, frames: [], peak: 0, clearance: Infinity, ridge: 0, climbed: false, water: false,
   }
   let last, loaded = false
   function sample(now) {
@@ -56,7 +56,23 @@ function instrument() {
     const eye = document.querySelector('main canvas').crossing
     if (!eye || stats.error) return
     const { x, y, z, speed, yaw, tiles, modest } = eye
-    if (last !== undefined) stats.frames.push(now - last)
+    if (last !== undefined) {
+      const phase = y < 1300 ? 'climb' : z > -4000 ? 'approach' : z > -6500 ? 'ridge' : 'far side'
+      const bucket = stats.phases[phase] ??= { frames: [], bands: 0, sizes: {}, passes: {} }
+      stats.frames.push(now - last)
+      bucket.frames.push(now - last)
+      bucket.sizes[eye.width + 'x' + eye.height] = true
+      bucket.bands += eye.passes.bands
+      if (y >= 950 && eye.passes.mirror.calls) stats.error = 'mirror drawn at ' + y
+      if (y <= 60 && eye.passes.bands !== 3) stats.error = 'missing low wave bands'
+      for (const name of ['sky', 'waves', 'mirror', 'scene', 'grade']) {
+        const pass = eye.passes[name]
+        const total = bucket.passes[name] ??= { ms: 0, calls: 0, triangles: 0 }
+        total.ms += pass.ms
+        total.calls += pass.calls
+        total.triangles += pass.triangles
+      }
+    }
     last = now
     stats.peak = Math.max(stats.peak, tiles.length)
     if (tiles.length > (modest ? 24 : 48)) stats.error = 'tile budget exceeded: ' + tiles.length
@@ -130,6 +146,17 @@ async function run(enabled, mobile) {
     console.log(mobile ? 'phone' : 'desktop', 'accelerated glide, real frame ms',
       'p95', frames[Math.ceil(frames.length * .95) - 1]?.toFixed(1), 'max', frames.at(-1)?.toFixed(1),
       'tiles', peak, 'minimum clearance', clearance.toFixed(1), 'ridge', ridge.toFixed(1))
+    console.log('  pass averages per frame: CPU submission ms / calls / triangles')
+    for (const [name, phase] of Object.entries(result.phases)) {
+      const n = phase.frames.length
+      phase.frames.sort((a, b) => a - b)
+      const p95 = phase.frames[Math.ceil(.95 * n) - 1]
+      console.log(' ', name, n, 'frames, p95', p95.toFixed(1), 'max', phase.frames.at(-1).toFixed(1),
+        'ms, FFT bands', (phase.bands / n).toFixed(2), 'pixels', Object.keys(phase.sizes).join(', '))
+      console.log('   ', Object.entries(phase.passes).map(([key, p]) =>
+        key + ' ' + [(p.ms / n).toFixed(2), (p.calls / n).toFixed(1), Math.round(p.triangles / n)].join('/')
+      ).join('  '))
+    }
     assert(!error, error)
     assert(requests.length && peak && climbed && ridge > 600 && water, 'incomplete ridge crossing')
   } else {

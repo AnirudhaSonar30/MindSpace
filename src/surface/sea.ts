@@ -24,7 +24,7 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
   // Exponential row scale, exponent, rear margin and half diagonal of the frustum.
   const grid = new THREE.Vector4()
   const uniforms = {
-    grid: { value: grid }, flight: { value: 0 },
+    grid: { value: grid }, reflection: { value: 1 }, flight: { value: 0 },
     ...air, ...field.uniforms, deepView: { value: null as THREE.Texture | null }, glass: { value: 0 }, calm: { value: 0 }, rings: { value: rings }, ringing: { value: 0 }, mirror: { value: mirror },
     eye: { value: new THREE.Vector3() }, facing: { value: new THREE.Vector2(0, -1) }, spread: { value: 1 }, resolution: { value: new THREE.Vector2(1, 1) },
   }
@@ -53,7 +53,7 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader: airGLSL + swellGLSL + ringGLSL + `
-      uniform sampler2D move0,move1,slope0,slope1,slope2,mirror,deepView;uniform vec3 bands;uniform vec2 resolution;uniform float glass,flight,calm;
+      uniform sampler2D move0,move1,slope0,slope1,slope2,mirror,deepView;uniform vec3 bands;uniform vec2 resolution;uniform float glass,flight,calm,reflection,activeBands;
       varying vec2 rest;varying vec3 world;
       vec2 drops(vec2 p,float t){
         vec2 id=floor(p),o=vec2(0.);
@@ -67,12 +67,17 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         // Filter by the longer pixel axis, including foreshortening at grazing angles.
         if(flight>0.)footprint=mix(footprint,max(length(dFdx(rest)),length(dFdy(rest))),flight);
         vec4 g=groundswell(rest,footprint);
-        vec4 a=texture2D(slope0,rest/bands.x),b=texture2D(slope1,rest/bands.y),c=texture2D(slope2,rest/bands.z);
+        // Only sample strips produced this frame. The variance below
+        // still accounts for the energy of the unresolved bands.
+        vec4 a=vec4(0.),b=vec4(0.),c=vec4(0.);
+        if(activeBands>0.)a=texture2D(slope0,rest/bands.x);
+        if(activeBands>1.)b=texture2D(slope1,rest/bands.y);
+        if(activeBands>2.)c=texture2D(slope2,rest/bands.z);
         // Seen from high up, a rotated second reading hides the repeat of the large waves.
         float aloft=smoothstep(5.,18.,cameraPosition.y)*.5;
-        if(aloft>0.)a.xy=mix(a.xy,texture2D(slope0,mat2(.6,.8,-.8,.6)*rest/(bands.x*1.73)).xy,aloft)*(1.+.35*aloft);
+        if(activeBands>0.&&aloft>0.)a.xy=mix(a.xy,texture2D(slope0,mat2(.6,.8,-.8,.6)*rest/(bands.x*1.73)).xy,aloft)*(1.+.35*aloft);
         // Break the repeat of the smaller tiles with a rotated second reading.
-        b.xy=mix(b.xy,texture2D(slope1,mat2(.8,.6,-.6,.8)*rest/(bands.y*1.37)).xy,.42)*1.12;
+        if(activeBands>1.)b.xy=mix(b.xy,texture2D(slope1,mat2(.8,.6,-.6,.8)*rest/(bands.y*1.37)).xy,.42)*1.12;
         // A long stillness lets the wind drop: the big waves ease and the small ones go glassy.
         float hush=1.-.5*calm;a.xy*=hush;a.z*=hush*hush;
         // Cat's paws: wind touches the surface unevenly, leaving smoother lanes.
@@ -106,6 +111,7 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         vec3 above=skyColour(r,clamp(log2(1.+sigma*330.),0.,7.));
         // Mountains and boats come from a mirrored view, bent by the waves.
         vec2 screen=gl_FragCoord.xy/resolution;
+        if(reflection>0.){
         vec3 vn=(viewMatrix*vec4(slope.x,0.,slope.y,0.)).xyz;
         float stretch=.5+.5*smoothstep(0.,60.,dist);
         // From high up the mirror image of a coast is small and close to the coast itself.
@@ -117,7 +123,8 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
           vec2 q=screen+bend+vec2(k*sigma*.06,k*sigma*.34)*(1.-.85*flight);
           m+=texture2D(mirror,clamp(q,.001,.999))*.25;
         }
-        above=mix(above,m.rgb/max(m.a,.001),m.a);
+        above=mix(above,m.rgb/max(m.a,.001),m.a*reflection);
+        }
         float shine=sunshine(world.xz);
         // Light that enters a wave, scatters, and leaves through its thin crest.
         float sunDown=max(sunDirection.y,0.);
@@ -194,6 +201,9 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
       }`,
   })
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, Math.round(1.25 * detail), Math.round(1.5 * detail)), material)
+  // Above the displacement transition the grid is planar. All swell,
+  // normals and reflections are evaluated per fragment in world space.
+  const near = mesh.geometry, far = new THREE.PlaneGeometry(2, 2, 2, 24)
   mesh.frustumCulled = false
   mesh.renderOrder = 10
   const time = air.time as { value: number }
@@ -226,10 +236,12 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
       const reach = THREE.MathUtils.lerp(0.05 * Math.expm1(12.6), camera.far * Math.hypot(1, diagonal) + back, flight)
       grid.set(scale, Math.log1p(reach / scale), back, diagonal)
       uniforms.flight.value = flight
+      mesh.geometry = flight === 1 ? far : near
+      uniforms.reflection.value = 1 - THREE.MathUtils.smoothstep(h, 350, 950)
       uniforms.spread.value = (half * camera.aspect * 1.12 + 0.06) / Math.max(0.35, l - Math.abs(d.y) * half)
       uniforms.resolution.value.set(width, height)
       uniforms.ringing.value = time.value - last < 6 ? 1 : 0
     },
-    dispose() { material.dispose(); mesh.geometry.dispose() },
+    dispose() { material.dispose(); near.dispose(); far.dispose() },
   }
 }

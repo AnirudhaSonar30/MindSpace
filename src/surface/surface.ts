@@ -44,17 +44,45 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
     waterNormal: (x, z, out) => field.slope(x, z, out).normalize(),
     ring: water.ring,
   }
+  // Preview counters measure CPU submission, not GPU completion.
+  const pass = () => ({ ms: 0, calls: 0, triangles: 0 })
+  const profile = reveal ? { sky: pass(), waves: pass(), mirror: pass(), scene: pass(), grade: pass(), bands: 3 } : undefined
+  let start = 0, reset = true
+  function begin() {
+    reset = renderer.info.autoReset
+    renderer.info.autoReset = false
+    renderer.info.reset()
+    start = performance.now()
+  }
+  function end(sample: ReturnType<typeof pass>) {
+    sample.ms = performance.now() - start
+    const { calls, triangles } = renderer.info.render
+    sample.calls = calls
+    sample.triangles = triangles
+    renderer.info.autoReset = reset
+  }
+  let primed = false
   function prepare(sky: Sky, dt: number, haste = 1, still = 0) {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    if (profile) begin()
     weather.update(camera, sky, dt, haste, still)
     land?.follow(camera.position)
     if (land && crossing) land.group.visible = !crossing.active()
-    field.draw(renderer)
+    // Lower bound on metres per pixel on the flat high-altitude grid.
+    // Match the three cutoff wavelengths in sea.ts, with a safety margin.
+    const h = camera.position.y
+    const pixel = primed && h >= 150 ? 1.9 * h / (height * camera.projectionMatrix.elements[5]) : 0
+    const bands = pixel < .28 * .36 ? 3 : pixel < .28 * 1.9 ? 2
+      : pixel < .28 * 9.5 || weather.uniforms.tempest.value > .01 ? 1 : 0
+    if (profile) { end(profile.sky); profile.bands = bands; begin() }
+    field.draw(renderer, bands)
+    primed = true
+    if (profile) end(profile.waves)
   }
   return {
     precompile: () => Promise.all([field.ready, compile(renderer, scene, camera), compile(renderer, things, mirrored), field.precompile(renderer), finish.precompile(renderer)]),
-    world, things, scene, weather, mirrorLevel, water, ready, field, finish,
+    profile, world, things, scene, weather, mirrorLevel, water, ready, field, finish,
     // The solid range is fetched only when the opening will be shown.
     solid: () => land?.solid(pause) ?? Promise.resolve(),
     form(value: number, green = 1, settle = 1) { form = value; land?.form(value, green, settle) },
@@ -83,22 +111,28 @@ export function surface(renderer: THREE.WebGLRenderer, time: { value: number }, 
     prepare,
     draw(output: THREE.WebGLRenderTarget | null, over?: () => void, rain = weather.uniforms.rain.value) {
       water.update(camera, width, height)
-      mirrored.projectionMatrix.copy(camera.projectionMatrix)
-      mirrored.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
-      flip.makeScale(1, -1, 1).setPosition(0, 2 * mirrorLevel.value, 0)
-      mirrored.matrixWorld.multiplyMatrices(flip, camera.matrixWorld)
-      mirrored.matrixWorldInverse.copy(mirrored.matrixWorld).invert()
-      land?.mirror(true)
-      renderer.setRenderTarget(reflection)
+      if (profile) begin()
       renderer.setClearColor(0, 0)
-      renderer.clear()
-      renderer.render(things, mirrored)
-      land?.mirror(false)
+      if (water.uniforms.reflection.value > 0) {
+        mirrored.projectionMatrix.copy(camera.projectionMatrix)
+        mirrored.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+        flip.makeScale(1, -1, 1).setPosition(0, 2 * mirrorLevel.value, 0)
+        mirrored.matrixWorld.multiplyMatrices(flip, camera.matrixWorld)
+        mirrored.matrixWorldInverse.copy(mirrored.matrixWorld).invert()
+        land?.mirror(true)
+        renderer.setRenderTarget(reflection)
+        renderer.clear()
+        renderer.render(things, mirrored)
+        land?.mirror(false)
+      }
+      if (profile) { end(profile.mirror); begin() }
       renderer.setRenderTarget(finish.target)
       renderer.clear()
       renderer.render(scene, camera)
+      if (profile) { end(profile.scene); begin() }
       over?.()
       finish.end(renderer, output, time.value, weather.uniforms.night.value, rain)
+      if (profile) end(profile.grade)
       renderer.setClearColor(0, 1)
     },
     dispose() { disposed = true; crossing?.dispose(); land?.dispose(); weather.dispose(); field.dispose(); water.dispose(); finish.dispose(); reflection.dispose() },

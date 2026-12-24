@@ -108,6 +108,10 @@ void main(){
   float own=dot(a,vec3(.25,.62,.13));
   float rim=(1.-smoothstep(.62,.9,own/max(around,.01)))*smoothstep(-.05,.1,(a.b-a.r)/max(.018,own));
   mask=max(mask,rim*.9);
+  // Restrict the extra correction to high limestone in daylight.
+  float noon = smoothstep(.3,.7,sunDirection.y);
+  float limestoneBand=noon*smoothstep(260.,600.,site.y)*(1.-smoothstep(.65,.92,n.y));
+  mask=max(mask,limestoneBand*smoothstep(.025,.24,(a.b-a.r)/max(.018,own)));
   float repair=smoothstep(.025,.88,mask);
   if(repair>0.){
     float meadow=smoothstep(.76,.98,n.y)*(1.-smoothstep(100.,560.,site.y));
@@ -120,6 +124,9 @@ void main(){
       vec3 c=textureLod(ortho,uv,2.).rgb;
       float slope=textureLod(slopeMap,uv,0.).r;
       float weight=(1.-shadowMask(c))*exp(-36.*pow(abs(slope-n.y),2.));
+      float lum=dot(c,weights);
+      float warm=smoothstep(-.09,.09,(c.r-c.b)/max(.018,lum));
+      weight*=mix(1.,.025+warm*smoothstep(.09,.30,lum),limestoneBand);
       weight*=smoothstep(0.,.04,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
       sum+=weight*c;
       total+=weight;
@@ -156,9 +163,8 @@ void main(){
   rock = mix(rock,dot(rock,weights)*vec3(.86,1.,1.16),night*.72);
 
   // A high sun flattens form, so at noon gullies keep more of their shade.
-  float noon = smoothstep(.3,.7,sunDirection.y);
   float open = mix(.19,1.,exposureField.y*exposureField.y)*(.85+.15*n.y);
-  open = pow(open,1.+.6*noon);
+  open = pow(open,1.+.9*noon);
   open *= 1.-.32*smoothstep(.23,.65,sunDirection.y)*(1.-exposureField.y);
   float shine = mix(.5,1.,sunshine(site.xz));
   vec3 beam = mix(sunColour,peakColour,clamp(site.y/1300.,0.,1.)*step(night,.5));
@@ -167,7 +173,7 @@ void main(){
   sky *= mix(vec3(1.),vec3(1.32,1.04,.79),cliff*(1.-night));
   vec3 bounce = beam*.050*open*shine;
   // Wrap direct light and temper it on already sunlit pale faces.
-  float wrap = mix(.28,.06,noon);
+  float wrap = mix(.28,.005,noon);
   float direct = max(0.,(dot(n,sunDirection)+wrap)/(1.+wrap))*shine*mix(.72,mix(.36,.52,noon),smoothstep(.14,.65,value));
   direct *= exposureField.x;
   vec3 colour = rock*(beam*direct+sky+bounce)/PI;
@@ -176,7 +182,7 @@ void main(){
   // At dawn and dusk the far air is the same cool scatter the sea uses at
   // height, so low coasts fade into it instead of glowing as flat cut-outs.
   vec3 air=mix(haze(ray),seaScatter()*.32,lowSun()*smoothstep(1200.,5000.,distanceToEye));
-  colour = mix(colour,air,1.-exp(-distanceToEye*mix(.3,.5,smoothstep(-.02,.15,sunDirection.y))*(1.-.4*clearAir)*(1.-.3*noon)*fog));
+  colour = mix(colour,air,1.-exp(-distanceToEye*mix(.3,.5,smoothstep(-.02,.15,sunDirection.y))*(1.-.4*clearAir)*(1.-noon*(.3+.12*smoothstep(900.,2400.,distanceToEye)*(1.-smoothstep(5000.,8000.,distanceToEye))))*fog));
   colour = mix(colour,air,smoothstep(4200.,12000.,distanceToEye)*.12*(1.-night));
   gl_FragColor = vec4(colour,1.);
 }`
@@ -345,6 +351,34 @@ export function terrain(
     t.bitmap = t.mesh = undefined
     resident.delete(t)
   }
+  // Different sampling steps can put a shared vertex on opposite sides
+  // of a shadow. Use the finest available ray result at each shared point.
+  function joinLight() {
+    const edges = new Map<number, number>()
+    const visible = [...resident].filter((t) => t.mesh?.visible && t.litFrom)
+    for (const t of visible.sort((a, b) => a.size - b.size)) {
+      const geometry = t.mesh!.geometry
+      const attr = geometry.getAttribute('exposureSample')
+      const values = attr.array
+      const step = t.size / cells
+      let changed = false
+      for (let i = 0; i < rim.length; i++) {
+        const k = rim[i]
+        const x = t.x + (k % stride) * step
+        const z = t.z + Math.floor(k / stride) * step
+        const key = z * 32768 + x
+        const local = values[k * 2] * 256 + values[k * 2 + 1]
+        const shared = edges.get(key)
+        if (shared === undefined) edges.set(key, local)
+        else if (local !== shared) {
+          values[k * 2] = values[(count + i) * 2] = shared >> 8
+          values[k * 2 + 1] = values[(count + i) * 2 + 1] = shared & 255
+          changed = true
+        }
+      }
+      if (changed) attr.needsUpdate = true
+    }
+  }
   let worker: Worker | undefined
   let finishLight: (() => void) | undefined
   let sent = new Set<string>()
@@ -390,6 +424,7 @@ export function terrain(
     })
     worker.onmessage = ({ data }) => {
       if (!data) {
+        joinLight()
         finishLight?.()
         finishLight = undefined
         return
