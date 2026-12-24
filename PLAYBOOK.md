@@ -100,6 +100,11 @@ What a first-time visitor meets, in order, and how it compares with The Sea We B
 6. During the dive, fewer controls on screen, with one quiet frame.
 7. Shorter dive chapters, so the whole dive takes about 2 minutes of scrolling.
 
+### Voice: Duet's narrator (studied 24 Dec 2026)
+- Duet (Kumobius) is narrated by a human voice actor, Jojo Petrina. The game frames the voice as "the Comforter": soft, caring and unhurried. Its distinctive feel comes from the pacing and the space around the voice, not from a synthesiser.
+- **What we take:** slow delivery, long pauses, few words, a slight sense of space at night. **What we never do:** copy a real person's voice. Our samples are made locally with Kokoro (open licence), with gentle processing: slightly lower, soft echoes and, as an option, a faint chorus for an otherworldly night voice.
+- Browsers allow sound only after a tap, so the welcome voice plays on the visitor's first tap, together with the sea sound.
+
 ### To study next
 Award-winning calm or nature sites from Awwwards and the Webbys, for example: Be Still & Still Moving (Groove Jones), Convex Seascape Survey, OceanX, and the meditation apps Calm, Headspace, Endel (adaptive sound) and Finch (companion character). For each: story structure, first 10 seconds, sound, how they show purpose, assets and sizes, phone behaviour.
 
