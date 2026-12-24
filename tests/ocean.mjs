@@ -1,7 +1,7 @@
 import { suite } from './site.mjs'
 import assert from 'node:assert/strict'
 await suite(async (open) => {
-  const { page, button, click, state, finish } = await open({ reduce: true })
+  const { page, button, click, state, finish, ask } = await open({ reduce: true })
   await button('Resume').waitFor()
   await click('Explore')
   assert.equal(await button('Free glide').count(), 0)
@@ -24,6 +24,7 @@ await suite(async (open) => {
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  await ask()
   await click("My mind won't stop")
   const field = await page.getByRole('textbox').elementHandle()
   await field.fill('context-loss-test')

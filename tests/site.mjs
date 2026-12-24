@@ -79,6 +79,11 @@ export async function suite(run) {
       const button = (name, scope = page) =>
         scope.getByRole('button', { name, exact: typeof name === 'string' })
       const click = (name, scope) => button(name, scope).click()
+      // The five answers open from one small button.
+      const ask = async () => {
+        const t = page.locator('.feelings .askToggle')
+        if ((await t.getAttribute('aria-expanded')) === 'false') await t.click()
+      }
       const state = (key, value) => page.locator('main[data-' + key + '="' + value + '"]').waitFor()
       const finish = async () => {
         assert.deepEqual(errors, [])
@@ -88,7 +93,7 @@ export async function suite(run) {
       assert.equal(await page.evaluate(() => window.starts), 0)
       if (!studio)
         assert.equal(await page.locator('footer .sound').getAttribute('aria-pressed'), 'false')
-      return { page, button, click, state, finish, audio }
+      return { page, button, click, state, finish, audio, ask }
     }
     await run(open)
   } finally {

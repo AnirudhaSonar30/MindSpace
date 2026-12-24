@@ -2,7 +2,8 @@ import { suite } from './site.mjs'
 import assert from 'node:assert/strict'
 await suite(async (open) => {
   for (const mobile of [false, true]) {
-    const { page, click, button, finish, audio } = await open({ mobile })
+    const { page, click, button, finish, audio, ask } = await open({ mobile })
+    await ask()
     await button("My mind won't stop").waitFor()
     await page.waitForFunction(
       () => getComputedStyle(document.querySelector('.shore')).visibility !== 'hidden',
