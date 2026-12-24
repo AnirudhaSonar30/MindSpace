@@ -10,8 +10,8 @@ import { skin, type Light, type CameraTime } from './skin'
 // slowly around them. There is no score, no timer and nothing to lose.
 
 const KINDS = [
-  { name: 'scad', size: 0.15, share: 0.82 },
-  { name: 'yellowtail', size: 0.21, share: 0.18 },
+  { name: 'scad', size: 0.15 },
+  { name: 'yellowtail', size: 0.21 },
 ]
 const WANDER = 0, SCHOOL = 1, OFF = 2
 type Fish = {
@@ -26,7 +26,10 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
   const group = new T.Group()
   group.visible = false
   const coarse = matchMedia('(pointer:coarse)').matches
-  const MAX = coarse ? 150 : 240, DETAIL = coarse ? 10 : 16
+  const MAX = coarse ? 150 : 240, DETAIL = coarse ? 10 : 24
+  // On a wide screen the shoal swims nearer and carries more gold, so it reads
+  // clearly against the pale sand; a phone's narrow view already brings it close.
+  const REACH = coarse ? 2.7 : 2.05, GOLD = coarse ? 0.18 : 0.42
   const presence = { value: 0 }
   const batches: { near: T.InstancedMesh; far: T.InstancedMesh }[] = []
   let ready = false, dead = false, pending: Promise<void> | undefined
@@ -42,6 +45,7 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
         if (!item) return undefined
         const material = skin(light, item.material, kind.name, vertex, far)
         material.defines.FLOW = 0
+        material.defines.CLOSE_FADE = 1
         Object.assign(material.uniforms, { visitor: { value: new T.Vector3(1e3, 1e3, 1e3) }, presence, wake: { value: wake } })
         const mesh = new T.InstancedMesh(item.geometry, material, MAX)
         mesh.count = 0
@@ -65,7 +69,7 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
     offset: new T.Vector3(cos(i * 2.39996), (((i * 0.618034) % 1) - 0.5) * 0.9, sin(i * 2.39996)).multiplyScalar(0.35 + 0.65 * Math.sqrt(((i * 0.7548777) % 1))),
     heading: 0, pitch: 0, roll: 0, turn: 0, speed: 0.3, stroke: 1, beat: i * 7.1,
     phase: i * 2.399963, pace: 0.88 + 0.24 * ((i * 0.381966) % 1),
-    size: 1, kind: (i * 0.618034) % 1 < KINDS[0].share ? 0 : 1, state: OFF, near: false,
+    size: 1, kind: (i * 0.618034) % 1 < 1 - GOLD ? 0 : 1, state: OFF, near: false,
   }))
   for (const f of fish) f.size = KINDS[f.kind].size * (0.85 + 0.3 * ((f.phase * 0.159) % 1))
 
@@ -88,9 +92,9 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
   function begin(camera: T.Camera) {
     for (const f of fish) f.state = OFF
     // A small shoal to start with, just ahead.
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 16; i++) {
       const f = fish[i]
-      place(f, camera, (random() - 0.5) * 0.7, -0.25 + (random() - 0.5) * 0.3, -2.7 + (random() - 0.5) * 0.6)
+      place(f, camera, (random() - 0.5) * 0.6, -0.1 + (random() - 0.5) * 0.25, -REACH + (random() - 0.5) * 0.5)
       f.state = SCHOOL
     }
     // Lone fish and small groups scattered over the reef ahead.
@@ -147,14 +151,16 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
     const resting = performance.now() - pointed > 2500
     if (!resting) {
       ndc.set(pointer.x, pointer.y, 0.5).unproject(camera).sub(eye).normalize()
-      target.copy(eye).addScaledVector(ndc, 2.7)
+      target.copy(eye).addScaledVector(ndc, REACH)
     } else {
       // At rest the shoal turns slowly in front of the visitor.
       circle += dt * 0.32
-      target.copy(eye).addScaledVector(forward, 2.9).addScaledVector(up, -0.25)
-        .addScaledVector(right, cos(circle) * 0.95).addScaledVector(forward, sin(circle) * 0.7).addScaledVector(up, sin(circle * 2) * 0.12)
+      // Held in open water a little above the middle of the view, never down on the sand.
+      target.copy(eye).addScaledVector(forward, REACH + 0.15).addScaledVector(up, 0.38)
+        .addScaledVector(right, cos(circle) * 0.8).addScaledVector(forward, sin(circle) * 0.45).addScaledVector(up, sin(circle * 2) * 0.1)
     }
-    target.y = max(target.y, ground(target.x, target.z) + 0.7)
+    // Keep well above the sand, so the shoal is seen against blue water.
+    target.y = max(target.y, ground(target.x, target.z) + 0.95)
     if (lead.lengthSq() === 0) lead.copy(target)
     lead.lerp(target, 1 - exp(-dt * 2.2))
 
@@ -170,7 +176,7 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
       centre.divideScalar(count)
       flow.divideScalar(count)
     }
-    const radius = 0.2 + 0.075 * Math.cbrt(count)
+    const radius = 0.17 + 0.065 * Math.cbrt(count)
     const join = 0.55 + radius * 1.3
     // Keep the reef stocked with lone fish until the shoal is full.
     let wandering = 0
@@ -194,7 +200,7 @@ export function leader(time: CameraTime, wake: T.Vector3[], light: Light | undef
         f.want.clampLength(0, 0.3)
         // A passing shoal draws lone fish in: the nearer it comes, the stronger the pull.
         const gap = f.p.distanceTo(lead)
-        if (playing && gap < 2.6) f.want.addScaledVector(diff.subVectors(lead, f.p).normalize(), 0.75 * (1 - smooth(gap, 0.8, 2.6)) + 0.25)
+        if (playing && gap < 3.2) f.want.addScaledVector(diff.subVectors(lead, f.p).normalize(), 0.75 * (1 - smooth(gap, 0.8, 3.2)) + 0.25)
         if (playing && gap < join) {
           f.state = SCHOOL
           if (t - joinedAt > 0.3) {
