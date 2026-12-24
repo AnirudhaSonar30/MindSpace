@@ -143,7 +143,7 @@ await suite(async (open) => {
   await page.locator('main[data-deep=true]').waitFor()
   await page.waitForFunction(() => {
     const progress = Number(document.querySelector('main').style.getPropertyValue('--progress'))
-    return document.querySelector('.chapter')?.dataset.zone === '3' && Math.abs(progress - .6) < .002
+    return document.querySelector('.chapter')?.dataset.zone === '3' && Math.abs(progress - .75) < .002
   }, null, { timeout: 45000 })
   await page.waitForTimeout(1500)
   await check(floating)

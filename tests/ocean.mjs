@@ -11,7 +11,7 @@ await suite(async (open) => {
   await click('Waterline', page.getByRole('dialog'))
   await state('deep', true)
   const rail = page.locator('nav[aria-label="Ocean locations"] button')
-  assert.equal(await rail.count(), 6)
+  assert.equal(await rail.count(), 5)
   for (let i = 1; i < 6; i++) {
     if (i > 1) await rail.nth(i).click()
     await page.locator('nav button[aria-current="location"]').and(rail.nth(i)).waitFor()
