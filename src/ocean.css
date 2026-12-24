@@ -1189,3 +1189,34 @@ body:has([data-gliding='true']) {
   pointer-events: none;
 }
 
+
+/* The blue dark: real deep-sea film above the canvas, below every control. */
+.deep-film {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  background: #01040c;
+}
+.deep-film video {
+  position: absolute;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  object-fit: cover;
+  transform: translate(var(--sway, 0), var(--sink, 0));
+}
+.deep-film .visit {
+  opacity: 0;
+  mix-blend-mode: screen;
+}
+main[data-still='true'] .deep-film {
+  display: none;
+}
+.deep-film .visit {
+  -webkit-mask-image: radial-gradient(ellipse 60% 62% at 50% 50%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 60% 62% at 50% 50%, #000 55%, transparent 100%);
+}

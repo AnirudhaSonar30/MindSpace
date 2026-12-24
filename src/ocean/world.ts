@@ -9,7 +9,6 @@ import { shadows } from '../deep/shadow'
 import { manta } from './manta'
 import * as THREE from 'three'
 import { shoal } from './shoal'
-import { abyss } from './abyss'
 import type { water } from '../deep/water'
 import { compile, rehearse, type Pause } from './gentle'
 import { narrow } from './look'
@@ -21,7 +20,6 @@ const relight = /* glsl */ `
 vec3 unfilm(vec3 c){c=pow(clamp(c,0.,.985),vec3(2.2));vec3 a=2.51-2.43*c,b=.03-.59*c;return (-b+sqrt(b*b+.56*a*c))/(2.*a)/.72;}
 void main(){painted();gl_FragColor.rgb=unfilm(gl_FragColor.rgb);}`
 
-const at0 = new THREE.Vector3(), look0 = new THREE.Vector3()
 export function world(time: { value: number }, wake: THREE.Vector3[], night: { value: number }, deep: ReturnType<typeof water>) {
   const camera = new THREE.PerspectiveCamera(56, 1, 0.12, 170)
   camera.rotation.order = 'YXZ'
@@ -31,11 +29,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
   const school = shoal(time, wake, deep.uniforms), neighbours = shoal(time, wake, deep.uniforms)
   const dust = current(time, wake, deep.uniforms)
   scene.add(dust.points)
-  // The blue dark waits where the way ends, out past the wall.
-  route(0.985, at0, look0)
-  const dark = abyss(time, { at: at0, ahead: look0.sub(at0).setY(0).normalize() })
-  scene.add(dark.group)
-  let rested = 0
   const visitor = turtle(time, deep.uniforms)
   scene.add(visitor.mesh)
   const ray = manta(time, deep.uniforms)
@@ -202,10 +195,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         pieces.group.visible = true
       })())
     },
-    // How long the visitor has rested, 0 .. 1.
-    rest(calm: number) {
-      rested = calm
-    },
     look(x: number, y: number) {
       aim.set(x, y)
     },
@@ -286,7 +275,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       const seen = (name: keyof typeof meetings) => met(meetings[name], depth)
       const blue = smooth(depth, 0.9, 0.975)
       dust.update(seen('dust'), height, blue)
-      dark.update(arrival(5, depth, 0.9, 0.97, 1.1, 1.2, 0), rested, height)
       bed.update(depth, camera.position, dt, aspect)
       visitor.update(aspect, arrival(1, depth, 0.51, 0.55, 0.576, 0.615, 5))
       for (const r of relay) {
@@ -316,7 +304,6 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
       pieces.dispose()
       grass.dispose()
       dust.dispose()
-      dark.dispose()
       bed.dispose()
       spiral.dispose()
       school.dispose()
