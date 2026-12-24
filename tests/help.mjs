@@ -28,7 +28,7 @@ await suite(async (open) => {
         const scope = document.querySelector(selector)
         const visible = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
         const links = [...scope.querySelectorAll(selector === 'main'
-          ? ':scope > .supportLinks, .shore .helpEntry, .shore .needHelp, header .needHelp'
+          ? ':scope > .supportLinks, .feelings .helpEntry, .shore .needHelp, header .needHelp'
           : '.supportLinks')].filter(visible)
         const controls = [...scope.querySelectorAll(
           '.journey, footer button, .stop, .pilot button, .transport, .letterTop button, .letterEnd button, .verse button, .atlasBody button, .chartHeading button'
@@ -77,7 +77,7 @@ await suite(async (open) => {
   await page.locator('.helpPath .carried').waitFor()
   await page.keyboard.press('Escape')
   await page.locator('.helpPath').waitFor({ state: 'detached' })
-  await page.waitForFunction(() => document.activeElement?.matches('.shore .helpEntry'))
+  await page.waitForFunction(() => document.activeElement?.matches('.feelings .helpEntry'))
   // Feeling low: a few kind words, then the same gentle return.
   await page.getByRole('button', { name: 'I feel low' }).click()
   await page.getByRole('heading', { name: 'Go gently' }).waitFor()
@@ -121,7 +121,7 @@ await suite(async (open) => {
   await geometry('Atlas', '.chart')
   await check(page.locator('.chart'))
   await page.keyboard.press('Escape')
-  await page.locator('.shore .primary').click()
+  await page.locator('.feelings .first').click()
   await page.locator('.letter[open]').waitFor()
   await geometry('Paper Boat', '.letter')
   await check(page.locator('.letter'))
@@ -153,7 +153,7 @@ await suite(async (open) => {
   assert(!/help|carry|nothing/i.test(stored), 'Help choices must not be stored')
   await finish()
   const fallback = await open({ reduce: true, fallback: true })
-  const shore = fallback.page.locator('.shore .helpEntry')
+  const shore = fallback.page.locator('.feelings .helpEntry')
   await shore.focus()
   await fallback.page.keyboard.press('Enter')
   await fallback.page.locator('.helpPath[open]').waitFor()

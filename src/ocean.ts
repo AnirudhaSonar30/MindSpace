@@ -411,7 +411,7 @@ export function ocean(
     const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight
     if (depth.value > 0.46) {
       wake.disturb(u, v, true)
-      marine.point(u - 0.5, v - 0.5)
+      marine.point(u - 0.5, v - 0.5, true)
       ripple[next++ % ripple.length].set(u, v, time.value)
     } else if (!touchWater(u, v, true)) return
     onTouch(u)

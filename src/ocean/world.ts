@@ -213,8 +213,8 @@ export function world(time: { value: number }, wake: THREE.Vector3[], night: { v
         pieces.group.visible = true
       })())
     },
-    point(x: number, y: number) {
-      friend.point(x, y)
+    point(x: number, y: number, tap = false) {
+      friend.point(x, y, tap)
     },
     look(x: number, y: number) {
       aim.set(x, y)

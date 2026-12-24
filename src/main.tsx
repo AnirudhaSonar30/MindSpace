@@ -172,7 +172,7 @@ export function Sanctuary() {
     setCarry(null)
     setHelp(null)
     if (!helpButton.current?.isConnected)
-      helpButton.current = document.querySelector('.filmHelp, .shore .helpEntry')
+      helpButton.current = document.querySelector('.filmHelp, .feelings .helpEntry')
     giveFocus(helpButton)
   }
   const support = (
@@ -684,6 +684,73 @@ export function Sanctuary() {
           </button>
         </div>
       </header>
+      {!forming && (
+        <>
+        {/* One question, five honest answers, on every screen. Each opens something
+            already here; nothing chosen is stored, sent or used to guess a mood. */}
+        <div className="feelings" role="group" aria-labelledby="ask" data-dim={quiet} data-away={writing || !!help || atlas}>
+          <p id="ask" className="ask">What would help right now?</p>
+          {!still && (
+            <button
+              ref={boatButton}
+              className="feel first"
+              title="Fold a paper boat"
+              onClick={() => {
+                travel(0)
+                scene.current?.center()
+                setMix(false)
+                write(true)
+              }}
+            >
+              My mind won't stop
+            </button>
+          )}
+          <button className="feel helpEntry" title="Help me through this moment" onClick={beginHelp}>
+            I feel tense
+          </button>
+          <button
+            className="feel"
+            title="A few kind words"
+            onClick={(event) => {
+              beginHelp(event)
+              setHelp('low')
+            }}
+          >
+            I feel low
+          </button>
+          {!still && !paused && (
+            <button
+              className="feel"
+              title="Drift the sea at night"
+              onClick={() => {
+                if (hasStars && !night) moon(true)
+                sleeping.current = true
+                setMix(false)
+                drift(true)
+                hide(true)
+                if (sound) void voice.current?.say('help-sleep', true)
+              }}
+            >
+              I can't sleep
+            </button>
+          )}
+          {!still && !paused && (
+            <button
+              className="feel"
+              title="Let the ocean carry you"
+              onClick={() => {
+                setMix(false)
+                drift(true)
+                hide(true)
+                if (sound) void voice.current?.say('help-rest', true)
+              }}
+            >
+              I just need a break
+            </button>
+          )}
+        </div>
+        </>
+      )}
       <dialog
         className="routes"
         ref={routes}
@@ -796,27 +863,8 @@ export function Sanctuary() {
         </h1>
         <p className="purpose">A quiet place for a busy mind.</p>
         <p className="origin">These mountains were once a reef, under a warm sea.</p>
-        {/* One question, five honest answers. Each opens something that is
-            already here; nothing chosen is stored, sent or used to guess a mood. */}
-        <div className="choices" role="group" aria-labelledby="ask">
-          <p id="ask" className="ask">What would help right now?</p>
-          {!still && (
-            <button
-              ref={boatButton}
-              className="primary"
-              aria-describedby="ask-0"
-              onClick={() => {
-                travel(0)
-                scene.current?.center()
-                setMix(false)
-                write(true)
-              }}
-            >
-              My mind won't stop
-              <small id="ask-0" aria-hidden="true">Fold a paper boat</small>
-            </button>
-          )}
-          {still && (
+        {still && (
+          <div className="choices">
             <button
               className="primary"
               onClick={() => {
@@ -827,55 +875,8 @@ export function Sanctuary() {
             >
               Enter stillness
             </button>
-          )}
-          <button className="secondary helpEntry" aria-describedby="ask-1" onClick={beginHelp}>
-            I feel tense
-            <small id="ask-1" aria-hidden="true">Help me through this moment</small>
-          </button>
-          <button
-            className="secondary"
-            aria-describedby="ask-2"
-            onClick={(event) => {
-              beginHelp(event)
-              setHelp('low')
-            }}
-          >
-            I feel low
-            <small id="ask-2" aria-hidden="true">A few kind words</small>
-          </button>
-          {!still && !paused && (
-            <button
-              className="secondary"
-              aria-describedby="ask-3"
-              onClick={() => {
-                if (hasStars && !night) moon(true)
-                sleeping.current = true
-                setMix(false)
-                drift(true)
-                hide(true)
-                if (sound) void voice.current?.say('help-sleep', true)
-              }}
-            >
-              I can't sleep
-              <small id="ask-3" aria-hidden="true">Drift the sea at night</small>
-            </button>
-          )}
-          {!still && !paused && (
-            <button
-              className="secondary"
-              aria-describedby="ask-4"
-              onClick={() => {
-                setMix(false)
-                drift(true)
-                hide(true)
-                if (sound) void voice.current?.say('help-rest', true)
-              }}
-            >
-              I just need a break
-              <small id="ask-4" aria-hidden="true">Let the ocean carry you</small>
-            </button>
-          )}
-        </div>
+          </div>
+        )}
         <a className="needHelp inline" href="./help.html">Need help now?</a>
       </section>
       {!still && (

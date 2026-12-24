@@ -1,59 +1,54 @@
 import * as T from 'three'
 import { compile } from '../ocean/gentle'
-import { catalogue, vertex } from './fish'
-import { skin, type Light, type CameraTime } from './skin'
+import { pufferBody } from './puffer'
+import type { Light, CameraTime } from './skin'
 
-// A small pufferfish keeps the visitor company under the water. It is a real
-// scan, swimming with the same body as the reef fish: puffers hold the body
-// still and scull with their fins, so it hovers and turns rather than darts.
+// A small pufferfish keeps the visitor company under the water. Puffers hold
+// the body still and scull with their fins, so it hovers and turns rather than
+// darts. A tap close by makes it puff up for a moment, then settle.
 // It waits a little ahead and to one side, follows a moving hand or finger,
 // and when the visitor stays still for a while it comes closer and looks back.
 // Nothing about the visitor is measured or kept: only where the pointer is now.
-const LENGTH = 0.23
+const LENGTH = 0.2
 const { sin, cos, atan2, asin, exp, min, max } = Math
 const clamp = T.MathUtils.clamp
 
 export function companion(time: CameraTime, wake: T.Vector3[], light: Light | undefined) {
   const group = new T.Group()
   group.visible = false
-  let mesh: T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial> | undefined
+  const fish = light ? pufferBody(light) : undefined
+  let mesh: T.Group | undefined
   let pending: Promise<void> | undefined, dead = false
-  const presence = { value: 0 }
+  void wake
 
   async function setup(renderer: T.WebGLRenderer, camera: T.Camera) {
-    if (!light) return
-    const item = (await catalogue(light)).get('puffer')
-    if (!item || dead) return
-    const material = skin(light, item.material, 'puffer', vertex)
-    material.defines.FLOW = 0
-    material.defines.COMPANION = 1
-    // Nothing else steers it aside; ripples from a touch still sway it.
-    Object.assign(material.uniforms, { visitor: { value: new T.Vector3(1e3, 1e3, 1e3) }, presence, wake: { value: wake } })
-    const one = new T.InstancedMesh(item.geometry, material, 1)
-    one.frustumCulled = false
+    if (!fish) return
     const staging = new T.Scene()
-    staging.add(one)
+    staging.add(fish.root)
     await compile(renderer, staging, camera)
-    if (dead) return material.dispose()
-    mesh = one
-    group.add(one)
+    if (dead) return
+    fish.root.traverse((o) => (o.frustumCulled = false))
+    mesh = fish.root
+    group.add(fish.root)
   }
 
   // Where the pointer last moved, in screen units from the centre, and when.
   const pointer = new T.Vector2()
   let pointed = -1e9, quietSince = performance.now()
-  function point(x: number, y: number) {
+  let puffNext = false
+  function point(x: number, y: number, tap = false) {
     pointer.set(x * 2, y * 2)
     pointed = quietSince = performance.now()
+    if (tap) puffNext = true
   }
 
   const p = new T.Vector3(), v = new T.Vector3(), want = new T.Vector3(), goal = new T.Vector3()
-  const eye = new T.Vector3(), pose = new T.Object3D()
-  let heading = 0, pitch = 0, roll = 0, turn = 0, stroke = 0.4, beat = 0, placed = false, lastTime = -1
+  const eye = new T.Vector3()
+  let heading = 0, pitch = 0, roll = 0, turn = 0, stroke = 0.4, placed = false, lastTime = -1
 
   function update(weight: number, camera: T.PerspectiveCamera, aspect: number) {
     // Fully arrived means fully there: no last speckles of the fade.
-    presence.value = weight > 0.97 ? 1 : weight
+    if (fish) fish.presence.value = weight > 0.97 ? 1 : weight
     group.visible = weight > 0 && !!mesh
     if (!group.visible || !mesh) {
       if (weight === 0) placed = false
@@ -100,8 +95,8 @@ export function companion(time: CameraTime, wake: T.Vector3[], light: Light | un
     const toEye = atan2(eye.x - p.x, eye.z - p.z)
     const onward = speed > 1e-4 ? atan2(v.x, v.z) : heading
     const bearing = toEye + moving * atan2(sin(onward - toEye), cos(onward - toEye))
-    // Looking back, it holds a little off the line of sight so its profile shows.
-    const aside = (1 - moving) * 0.55 * (goal.x - eye.x > 0 ? 1 : -1)
+    // Looking back, it turns its face almost to the visitor, a little to one side.
+    const aside = (1 - moving) * 0.3 * (goal.x - eye.x > 0 ? 1 : -1)
     let error = bearing + aside - heading
     error = atan2(sin(error), cos(error))
     turn += (clamp(2 * error, -1.8, 1.8) - turn) * (1 - exp(-dt * 3))
@@ -112,17 +107,14 @@ export function companion(time: CameraTime, wake: T.Vector3[], light: Light | un
 
     // Fins never stop; the tail joins in only when it travels.
     stroke += (clamp(0.22 + 2.2 * speed, 0.22, 1) - stroke) * (1 - exp(-dt * 2))
-    beat += dt * 2 * Math.PI * (1.5 + 2.4 * min(speed, 0.6) / LENGTH * 0.2)
-    pose.position.copy(p)
-    pose.rotation.set(pitch, heading, roll, 'YXZ')
-    pose.scale.setScalar(LENGTH)
-    pose.updateMatrix()
-    const e = pose.matrix.elements
-    e[3] = beat
-    e[7] = stroke
-    e[11] = clamp((0.5 * LENGTH * turn) / max(speed, 0.08), -0.25, 0.25)
-    mesh.setMatrixAt(0, pose.matrix)
-    mesh.instanceMatrix.needsUpdate = true
+    if (puffNext) {
+      puffNext = false
+      fish!.puff(t)
+    }
+    mesh.position.copy(p)
+    mesh.rotation.set(pitch, heading, roll, 'YXZ')
+    mesh.scale.setScalar(LENGTH)
+    fish!.animate(t, dt, stroke, turn)
   }
 
   return {
@@ -134,8 +126,7 @@ export function companion(time: CameraTime, wake: T.Vector3[], light: Light | un
     },
     dispose() {
       dead = true
-      // The scan's pictures belong to the shared catalogue, disposed with the reef fish.
-      mesh?.material.dispose()
+      fish?.dispose()
     },
   }
 }

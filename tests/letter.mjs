@@ -49,7 +49,7 @@ await suite(async (open) => {
     })
     const dialog = page.getByRole('dialog')
     const field = page.getByRole('textbox')
-    const launch = button("My mind won't stop", page.locator('.shore'))
+    const launch = button("My mind won't stop", page.locator('.feelings'))
     await launch.click()
     await field.fill(marker)
     const note = await field.elementHandle()
@@ -80,7 +80,7 @@ await suite(async (open) => {
         await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
       assert(await previous.evaluate((el) => el.value.length === 0))
       if (exit !== 'pagehide') {
-        await page.locator('.shore button:focus').waitFor()
+        await page.locator('.feelings button:focus').waitFor()
         await launch.press('Enter')
         assert(await field.evaluate((el) => !el.value))
       }
