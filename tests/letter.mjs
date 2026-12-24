@@ -49,7 +49,7 @@ await suite(async (open) => {
     })
     const dialog = page.getByRole('dialog')
     const field = page.getByRole('textbox')
-    const launch = button('Fold a paper boat', page.locator('.shore'))
+    const launch = button("My mind won't stop", page.locator('.shore'))
     await launch.click()
     await field.fill(marker)
     const note = await field.elementHandle()

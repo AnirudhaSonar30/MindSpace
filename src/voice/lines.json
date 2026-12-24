@@ -1,5 +1,5 @@
 {
-  "_note": "Narration for Infinite Ocean. One source for the spoken clips and their captions. Support lines are provisional until a mental-health professional reviews them. After editing, run: node tools/voice.mjs",
+  "_note": "Narration for Infinite Ocean. One source for the spoken clips and their captions. Support lines are provisional until a mental-health professional reviews them. After editing, run: node tools/voice.mjs (ElevenLabs) or the local placeholder voice",
   "dive": {
     "bay": "Welcome. There's nothing you need to do here. Just look, for as long as you like.",
     "waterline": "When you're ready, we'll go down. Slowly. You can stop at any moment.",
@@ -16,6 +16,9 @@
     "need": "Maybe a glass of water, something to eat, or a few minutes of rest. Whatever you need most.",
     "trust": "When you close this page, you could send one message to someone you trust, if that feels right.",
     "step": "Choose one step small enough to feel easy. That is enough.",
-    "nothing": "That's okay. You can stay as long as you like, or leave whenever you want."
+    "nothing": "That's okay. You can stay as long as you like, or leave whenever you want.",
+    "low": "Some days are heavy. You don't have to fix anything here. You can just stay with the water for a while.",
+    "sleep": "The sea at night. There's nothing to do. Let the water carry you, slowly, round and round.",
+    "rest": "A few quiet minutes. The ocean will keep moving on its own. Stop whenever you like."
   }
 }

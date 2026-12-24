@@ -597,3 +597,80 @@ main[data-drifting='true'] > .supportLinks {
   footer, .forming .ways { font-size: 11px; }
   footer { gap: 4px; }
 }
+
+/* One question and five answers, softly stacked. The first is lit like the
+   sun on the water; the rest are glass. Each says what it opens, in small type. */
+main[data-ready] > .shore .choices {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: min(300px, 34vw);
+}
+.shore .ask {
+  margin: 0 0 6px;
+  font: 400 clamp(19px, 1.5vw, 24px) / 1.25 var(--serif);
+  color: #fffdf5;
+  text-shadow: 0 1px 14px #04293fa6;
+}
+.shore .choices :is(.primary, .secondary) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 8px 22px;
+  border-radius: 26px;
+  text-align: left;
+  font: 500 15px/1.2 DM, sans-serif;
+  white-space: normal;
+}
+.shore .choices small {
+  font: 400 12px/1.25 DM, sans-serif;
+  letter-spacing: 0.01em;
+  opacity: 0.78;
+}
+.shore .choices .primary small { opacity: 0.7; }
+@media (max-width: 820px), (max-aspect-ratio: 1) {
+  main[data-ready] > .shore .choices { width: min(360px, 100%); margin-top: 14px; }
+}
+@media (max-width: 560px) {
+  main[data-ready] > .shore { bottom: calc(var(--bottom) + 106px); }
+  main[data-ready] > .shore .choices {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .shore .ask { grid-column: 1 / -1; margin: 0 0 2px; font-size: 18px; }
+  .shore .choices .primary { grid-column: 1 / -1; }
+  .shore .choices :is(.primary, .secondary),
+  .shore .choices .helpEntry {
+    display: flex;
+    min-height: 46px;
+    padding: 6px 14px;
+    border: var(--line);
+    border-radius: 20px;
+    background: #0823384d;
+    backdrop-filter: blur(6px);
+    font: 500 13px/1.2 DM, sans-serif;
+    text-shadow: none;
+  }
+  .shore .choices .primary { background: var(--milk); }
+  .shore .choices small { display: none; }
+  main[data-ready] > .shore .purpose { display: none; }
+}
+@media (max-height: 640px) and (min-width: 561px) {
+  .shore .choices small { display: none; }
+  .shore .choices :is(.primary, .secondary) { min-height: 42px; }
+}
+main[data-ready] > .shore .choices > :is(.ask, small, button) { text-transform: none; letter-spacing: normal; }
+main[data-ready] > .shore .choices small { text-transform: none; letter-spacing: 0.01em; }
+main[data-ready] > .shore .choices > .ask { font: 400 clamp(19px, 1.5vw, 24px) / 1.25 var(--serif); }
+@media (max-width: 560px) {
+  main[data-ready] > .shore .choices > * { justify-self: stretch; width: auto; }
+  main[data-ready] > .shore .choices > .ask { font-size: 20px; }
+}

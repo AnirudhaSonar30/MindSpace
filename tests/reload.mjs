@@ -34,7 +34,7 @@ await suite(async open => {
   })
   await state('still', true)
   await state('forming', false)
-  await click('Help me through this moment')
+  await click('I feel tense')
   await page.locator('.helpPath').waitFor()
   await page.keyboard.press('Escape')
   await page.locator('.helpPath').waitFor({ state: 'detached' })

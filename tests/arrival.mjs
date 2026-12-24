@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 await suite(async (open) => {
   for (const mobile of [false, true]) {
     const { page, click, button, finish, audio } = await open({ mobile })
-    await button('Fold a paper boat').waitFor()
+    await button("My mind won't stop").waitFor()
     await page.waitForFunction(
       () => getComputedStyle(document.querySelector('.shore')).visibility !== 'hidden',
     )
     for (const el of [
       page.locator('h1'),
-      button('Fold a paper boat'),
+      button("My mind won't stop"),
       button('Explore'),
       button('Pause'),
     ]) {

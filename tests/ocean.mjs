@@ -24,7 +24,7 @@ await suite(async (open) => {
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
-  await click('Fold a paper boat')
+  await click("My mind won't stop")
   const field = await page.getByRole('textbox').elementHandle()
   await field.fill('context-loss-test')
   await page.evaluate(() => {
@@ -39,7 +39,7 @@ await suite(async (open) => {
   await finish()
   const offline = await open({ fallback: true })
   await offline.state('still', true)
-  assert.equal(await offline.button('Fold a paper boat').count(), 0)
+  assert.equal(await offline.button("My mind won't stop").count(), 0)
   await offline.click('Enter stillness')
   await offline.page.keyboard.press('Escape')
   await offline.state('resting', false)

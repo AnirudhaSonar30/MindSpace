@@ -61,7 +61,7 @@ await suite(async (open) => {
     await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y)
   }
   await geometry('shore')
-  const trigger = page.getByRole('button', { name: 'Help me through this moment' })
+  const trigger = page.getByRole('button', { name: 'I feel tense' })
   await trigger.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('heading', { name: 'Notice' }).waitFor()
@@ -77,7 +77,15 @@ await suite(async (open) => {
   await page.locator('.helpPath .carried').waitFor()
   await page.keyboard.press('Escape')
   await page.locator('.helpPath').waitFor({ state: 'detached' })
-  await page.waitForFunction(() => document.activeElement?.textContent === 'Help me through this moment')
+  await page.waitForFunction(() => document.activeElement?.matches('.shore .helpEntry'))
+  // Feeling low: a few kind words, then the same gentle return.
+  await page.getByRole('button', { name: 'I feel low' }).click()
+  await page.getByRole('heading', { name: 'Go gently' }).waitFor()
+  await noDuplicates()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('heading', { name: 'Return' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.helpPath').waitFor({ state: 'detached' })
   const check = async (scope) => {
     const entry = scope.getByRole('button', { name: 'Help me through this moment' })
     const state = () => page.locator('main').evaluate(el => [

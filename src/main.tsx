@@ -60,7 +60,7 @@ export function Sanctuary() {
   const [writing, write] = useState(false)
   // The optional help path. Nothing chosen here is stored or sent.
   // Support copy is provisional until a mental-health professional reviews it.
-  const [help, setHelp] = useState<null | 'notice' | 'letbe' | 'return'>(null)
+  const [help, setHelp] = useState<null | 'notice' | 'letbe' | 'low' | 'return'>(null)
   const [carry, setCarry] = useState<null | 'room' | 'need' | 'trust' | 'step' | 'nothing'>(null)
   const helpButton = useRef<HTMLButtonElement | null>(null)
   const panel = useRef<HTMLDialogElement>(null)
@@ -79,6 +79,8 @@ export function Sanctuary() {
   const seconds = useRef(0)
   const hold = useRef(false)
   const previousLap = useRef(0)
+  // Chosen for sleep, the drift stays in moonlight instead of turning day and night.
+  const sleeping = useRef(false)
   // The opening plays once in a visit, and never when motion is unwelcome.
   const [forming, setForming] = useState(() => !motion.matches && !openingSeen('read'))
   const title = useRef<HTMLHeadingElement>(null)
@@ -473,13 +475,14 @@ export function Sanctuary() {
     seconds.current = elapsed
     const lap = Math.floor((elapsed + 32) / 96)
     if (lap !== previousLap.current) {
-      if (canvas.current?.dataset.stars === 'true') moon((v) => !v)
+      if (canvas.current?.dataset.stars === 'true' && !sleeping.current) moon((v) => !v)
       previousLap.current = lap
     }
     scene.current?.seek(driftDepth(elapsed))
   }
   useEffect(() => {
     if (!drifting) {
+      sleeping.current = false
       freeze(false)
       return
     }
@@ -793,11 +796,15 @@ export function Sanctuary() {
         </h1>
         <p className="purpose">A quiet place for a busy mind.</p>
         <p className="origin">These mountains were once a reef, under a warm sea.</p>
-        <div className="choices">
+        {/* One question, five honest answers. Each opens something that is
+            already here; nothing chosen is stored, sent or used to guess a mood. */}
+        <div className="choices" role="group" aria-labelledby="ask">
+          <p id="ask" className="ask">What would help right now?</p>
           {!still && (
             <button
               ref={boatButton}
               className="primary"
+              aria-describedby="ask-0"
               onClick={() => {
                 travel(0)
                 scene.current?.center()
@@ -805,10 +812,8 @@ export function Sanctuary() {
                 write(true)
               }}
             >
-              <svg width="21" height="18" viewBox="0 0 24 20" aria-hidden="true">
-                <path d="M0 8l11 3-5 5zm24 0-6 8H7l5-5zM6 8l6-7 6 7-6 2z" />
-              </svg>
-              Fold a paper boat
+              My mind won't stop
+              <small id="ask-0" aria-hidden="true">Fold a paper boat</small>
             </button>
           )}
           {still && (
@@ -823,9 +828,53 @@ export function Sanctuary() {
               Enter stillness
             </button>
           )}
-          <button className="secondary helpEntry" onClick={beginHelp}>
-            Help me through this moment
+          <button className="secondary helpEntry" aria-describedby="ask-1" onClick={beginHelp}>
+            I feel tense
+            <small id="ask-1" aria-hidden="true">Help me through this moment</small>
           </button>
+          <button
+            className="secondary"
+            aria-describedby="ask-2"
+            onClick={(event) => {
+              beginHelp(event)
+              setHelp('low')
+            }}
+          >
+            I feel low
+            <small id="ask-2" aria-hidden="true">A few kind words</small>
+          </button>
+          {!still && !paused && (
+            <button
+              className="secondary"
+              aria-describedby="ask-3"
+              onClick={() => {
+                if (hasStars && !night) moon(true)
+                sleeping.current = true
+                setMix(false)
+                drift(true)
+                hide(true)
+                if (sound) void voice.current?.say('help-sleep', true)
+              }}
+            >
+              I can't sleep
+              <small id="ask-3" aria-hidden="true">Drift the sea at night</small>
+            </button>
+          )}
+          {!still && !paused && (
+            <button
+              className="secondary"
+              aria-describedby="ask-4"
+              onClick={() => {
+                setMix(false)
+                drift(true)
+                hide(true)
+                if (sound) void voice.current?.say('help-rest', true)
+              }}
+            >
+              I just need a break
+              <small id="ask-4" aria-hidden="true">Let the ocean carry you</small>
+            </button>
+          )}
         </div>
         <a className="needHelp inline" href="./help.html">Need help now?</a>
       </section>
@@ -1055,6 +1104,16 @@ export function Sanctuary() {
               <p className="small">You can look away, move, or stop whenever you like.</p>
               <div className="helpChoices">
                 <button className="primary" onClick={() => setHelp('letbe')}>Next</button>
+              </div>
+            </>
+          )}
+          {help === 'low' && (
+            <>
+              <h2 id="help-title" ref={helpHeading} tabIndex={-1}>Go gently</h2>
+              <p>{caption('help-low')}</p>
+              <p className="small">You can stop whenever you like.</p>
+              <div className="helpChoices">
+                <button className="primary" onClick={() => setHelp('return')}>Next</button>
               </div>
             </>
           )}
