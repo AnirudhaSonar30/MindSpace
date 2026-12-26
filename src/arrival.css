@@ -300,7 +300,7 @@ main[data-ready] .choices p {
 }
 
 main[data-still='true'] {
-  background-position: center;
+  background-position: 88% center;
 }
 @media (max-aspect-ratio: 9/10) {
   main[data-still='true'] {

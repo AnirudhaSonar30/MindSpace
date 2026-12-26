@@ -55,7 +55,7 @@ main {
 }
 main[data-ready='false'],
 main[data-still='true'] {
-  background: url('/ocean.webp') 68% center/cover;
+  background: url('/ocean.webp') 88% center/cover;
 }
 canvas {
   z-index: -2;
