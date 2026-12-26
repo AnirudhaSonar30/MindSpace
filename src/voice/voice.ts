@@ -2,7 +2,7 @@ import lines from './lines.json'
 
 // Plays the narration clips made by tools/voice.mjs, one at a time, with captions.
 // Nothing plays until the visitor has chosen sound; every line is also a caption.
-type Group = 'dive' | 'help'
+type Group = 'dive' | 'help' | 'sleep' | 'bye'
 export type Line = `${Group}-${string}`
 
 export function caption(id: Line) {

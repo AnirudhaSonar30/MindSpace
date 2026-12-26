@@ -18,7 +18,20 @@
     "step": "Choose one step small enough to feel easy. That is enough.",
     "nothing": "That's okay. You can stay as long as you like, or leave whenever you want.",
     "low": "Some days are heavy. You don't have to fix anything here. You can just stay with the water for a while.",
-    "sleep": "The sea at night. There's nothing to do. Let the water carry you, slowly, round and round.",
     "rest": "A few quiet minutes. The ocean will keep moving on its own. Stop whenever you like."
+  },
+  "sleep": {
+    "rest": "You don't have to sleep. Just rest here with the sea for a while.",
+    "stars": "Above you, the stars are very far away, and in no hurry.",
+    "boat": "Out on the water, a small boat is resting too.",
+    "swell": "The swell comes in, and goes out. You don't have to follow it.",
+    "moon": "Moonlight on the water, broken into small, soft pieces.",
+    "peaks": "The mountains have been here a long time. They're quiet tonight.",
+    "thought": "If a thought comes, let it float past, like something on the tide.",
+    "heavy": "Let your shoulders be heavy. The bed is holding you.",
+    "down": "You can put the phone down now, and close your eyes. The sea will stay with you for a while."
+  },
+  "bye": {
+    "gently": "Thank you for spending a little time by the sea. Go gently."
   }
 }

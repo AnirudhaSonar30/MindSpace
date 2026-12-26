@@ -1307,3 +1307,108 @@ main[data-deep='true'] footer button {
 main[data-deep='true'] footer button:is(:hover, :focus-visible) {
   opacity: 1;
 }
+
+/* "I can't sleep": the night sea dims slowly while a few lines are spoken, then
+   settles very dim. The moon and stars stay; help stays above the dusk. */
+.dusk {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #010811;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.6s ease;
+}
+main[data-sleep='1'] .dusk {
+  opacity: 0.62;
+  transition: opacity 170s linear;
+}
+main[data-sleep='2'] .dusk {
+  opacity: 0.8;
+  transition: opacity 120s ease-in;
+}
+main[data-leaving='true'] .dusk {
+  opacity: 0.2;
+  transition: opacity 3s ease;
+}
+.sleepLine,
+.goodbye {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  top: 36vh;
+  margin: 0;
+  text-align: center;
+}
+.sleepLine {
+  pointer-events: none;
+  font: 400 clamp(26px, 3vw, 46px)/1.2 var(--serif);
+  text-shadow: 0 2px 22px #0313248c, 0 0 3px #03132440;
+  text-wrap: balance;
+  animation: sleepLine 2.4s ease both;
+}
+.sleepLine:empty {
+  display: none;
+}
+.sleepNote {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: calc(var(--bottom) + 150px);
+  margin: 0 auto;
+  max-width: 560px;
+  text-align: center;
+  font: 400 clamp(16px, 1.3vw, 20px)/1.45 var(--serif);
+  opacity: 0.72;
+  text-wrap: balance;
+  animation: sleepLine 6s 2s ease both;
+}
+.goodbye p {
+  margin: 0;
+  font: 400 clamp(27px, 3.2vw, 50px)/1.15 var(--serif);
+  text-shadow: 0 2px 22px #0313248c, 0 0 3px #03132440;
+  text-wrap: balance;
+  animation: arrive 1.8s 0.4s both;
+}
+.goodbye em {
+  display: block;
+  font-style: italic;
+  color: #effcff;
+}
+.goodbye .endWays {
+  animation: arrive 1.8s 1.6s both;
+}
+.leave {
+  display: block;
+  margin: 18px 0 6px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 14px DM, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #fffaf060;
+  cursor: pointer;
+}
+.leave:hover {
+  text-decoration-color: currentColor;
+}
+@keyframes sleepLine {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 520px) {
+  .goodbye p {
+    font-size: 27px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sleepLine,
+  .sleepNote,
+  .goodbye p,
+  .goodbye .endWays {
+    animation: none;
+  }
+}

@@ -31,6 +31,9 @@ function travel(depth: number) {
   })
 }
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
+// The wind-down's pace: long pauses between lines, and a ten-minute fade after.
+const SLEEP_GAP = 16000
+const SLEEP_FADE = 600000
 // Controls that are still fading back in cannot take focus, so keep offering it.
 function giveFocus(target: { current: HTMLElement | null }) {
   let tries = 0
@@ -94,8 +97,17 @@ export function Sanctuary() {
   const seconds = useRef(0)
   const hold = useRef(false)
   const previousLap = useRef(0)
-  // Chosen for sleep, the drift stays in moonlight instead of turning day and night.
-  const sleeping = useRef(false)
+  // "I can't sleep": a few slow lines on the night sea while the screen dims (1),
+  // then the sea sound fades out by itself and the page settles very dim (2).
+  // Nothing here counts, times or keeps anything about the visitor.
+  const [sleep, setSleep] = useState<0 | 1 | 2>(0)
+  // "I'm done for now": one kind line, and a way to stay.
+  const [leaving, leave] = useState(false)
+  const stay = useRef<HTMLButtonElement>(null)
+  // The sea sound's share of its set level: lowered slowly for sleep and goodbye.
+  const hush = useRef(1)
+  const hushTimer = useRef(0)
+  const soundOn = useRef(false)
   // The opening plays once in a visit, and never when motion is unwelcome.
   const [forming, setForming] = useState(() => !motion.matches && !openingSeen('read'))
   const title = useRef<HTMLHeadingElement>(null)
@@ -128,9 +140,24 @@ export function Sanctuary() {
   const [mix, setMix] = useState(false)
   const [audioError, setError] = useState(false)
   useEffect(
-    () => audio.current?.level(music, surf, strings, shimmer),
+    () => audio.current?.level(music * hush.current, surf * hush.current, strings * hush.current, shimmer * hush.current),
     [music, surf, strings, shimmer],
   )
+  soundOn.current = sound
+  // Move the sea sound's share towards a target over some time.
+  function soften(target: number, ms: number) {
+    clearInterval(hushTimer.current)
+    const from = hush.current, start = performance.now()
+    const step = () => {
+      const k = ms > 0 ? Math.min(1, (performance.now() - start) / ms) : 1
+      const f = (hush.current = from + (target - from) * k)
+      audio.current?.level(music * f, surf * f, strings * f, shimmer * f)
+      if (k === 1) clearInterval(hushTimer.current)
+    }
+    step()
+    hushTimer.current = window.setInterval(step, 250)
+  }
+  useEffect(() => () => clearInterval(hushTimer.current), [])
   const [still, setStill] = useState(false)
   const audio = useRef<ReturnType<typeof tide>>()
   const [diving, dive] = useState(false)
@@ -175,7 +202,7 @@ export function Sanctuary() {
   }, [voiceLevel])
   useEffect(() => {
     if (!sound) return voice.current?.stop()
-    if (help || writing || forming || still) return
+    if (help || writing || forming || still || sleep || leaving) return
     const key = (['bay', 'waterline', 'terraces', 'shoal', 'drifters'] as const)[zone]
     if (!key || heard.current.has(key)) return
     // A place speaks once the visitor has stayed a moment, and never over another
@@ -191,10 +218,121 @@ export function Sanctuary() {
     }
     wait = setTimeout(speak, 1500)
     return () => clearTimeout(wait)
-  }, [sound, zone, help, writing, forming, still])
+  }, [sound, zone, help, writing, forming, still, sleep, leaving])
+  // The wind-down: one small picture at a time, with long pauses, no story and
+  // nothing that shows how far along it is. Without sound, the lines still come.
+  useEffect(() => {
+    if (sleep !== 1) return
+    let live = true, timer = 0
+    const wait = (ms: number) => new Promise<void>((done) => { timer = window.setTimeout(done, ms) })
+    const keys = ['rest', 'stars', 'boat', 'swell', 'moon', 'peaks', 'thought', 'heavy', 'down']
+    void (async () => {
+      await wait(2200)
+      for (const [i, key] of keys.entries()) {
+        if (!live) return
+        void voice.current?.say(('sleep-' + key) as Line, soundOn.current)
+        await wait(600)
+        while (live && voice.current?.speaking) await wait(300)
+        if (i < keys.length - 1) await wait(SLEEP_GAP)
+      }
+      await wait(8000)
+      if (live) setSleep(2)
+    })()
+    return () => {
+      live = false
+      clearTimeout(timer)
+      voice.current?.stop()
+    }
+  }, [sleep])
+  // After the last line the sea sound fades over ten minutes; then the picture
+  // stops drawing, so a phone left on the pillow is not kept busy all night.
+  useEffect(() => {
+    if (sleep !== 2) return
+    soften(0, SLEEP_FADE)
+    const rest = window.setTimeout(() => scene.current?.suspend(true), SLEEP_FADE)
+    return () => {
+      clearTimeout(rest)
+      scene.current?.suspend(false)
+    }
+  }, [sleep])
+  // Any way out of the wind-down brings the sound back gently.
+  useEffect(() => {
+    if (sleep) return
+    if (hush.current < 1 && !leaving) soften(1, 1500)
+  }, [sleep])
+  // The stars may still be on their way when it begins: the night comes when they do.
+  useEffect(() => {
+    if (sleep && hasStars && !night) moon(true)
+  }, [sleep, hasStars])
+  function beginSleep() {
+    if (hasStars && !night) moon(true)
+    setMix(false)
+    drift(false)
+    glide(false)
+    if (diving) travel(0)
+    hide(true)
+    setSleep(1)
+  }
+  function endSleep() {
+    setSleep(0)
+    hide(false)
+  }
+  // A stray scroll in bed ends it, the way it ends the drift; so do Escape and Stop.
+  useEffect(() => {
+    if (!sleep) return
+    const cancel = (event: WheelEvent | TouchEvent) => {
+      if (interrupted.current) return
+      if (event instanceof WheelEvent ? event.ctrlKey : event.touches.length > 1) return
+      endSleep()
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !interrupted.current) endSleep()
+    }
+    addEventListener('wheel', cancel, { passive: true })
+    addEventListener('touchmove', cancel, { passive: true })
+    addEventListener('keydown', key)
+    return () => {
+      removeEventListener('wheel', cancel)
+      removeEventListener('touchmove', cancel)
+      removeEventListener('keydown', key)
+    }
+  }, [sleep])
+  function beginGoodbye() {
+    routes.current?.close()
+    setMix(false)
+    drift(false)
+    glide(false)
+    setSleep(0)
+    hide(true)
+    leave(true)
+    soften(0.25, 6000)
+    if (sound) void voice.current?.say('bye-gently', true)
+  }
+  function endGoodbye() {
+    leave(false)
+    voice.current?.stop()
+    hide(false)
+    soften(1, 1500)
+    giveFocus(explore)
+  }
+  useEffect(() => {
+    if (!leaving) return
+    const focus = giveFocus(stay)
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !interrupted.current) endGoodbye()
+    }
+    addEventListener('keydown', key)
+    return () => {
+      focus()
+      removeEventListener('keydown', key)
+    }
+  }, [leaving])
   function beginHelp(event: React.MouseEvent<HTMLButtonElement>) {
     event.stopPropagation()
     helpButton.current = event.currentTarget
+    // Help takes over from the wind-down or the goodbye.
+    setSleep(0)
+    leave(false)
     setCarry(null)
     setHelp('notice')
   }
@@ -365,6 +503,7 @@ export function Sanctuary() {
         glide(false)
         hide(false)
         setMix(false)
+        setSleep(0)
       }
     }
     motion.addEventListener('change', reduce)
@@ -564,14 +703,13 @@ export function Sanctuary() {
     seconds.current = elapsed
     const lap = Math.floor((elapsed + 32) / 96)
     if (lap !== previousLap.current) {
-      if (canvas.current?.dataset.stars === 'true' && !sleeping.current) moon((v) => !v)
+      if (canvas.current?.dataset.stars === 'true') moon((v) => !v)
       previousLap.current = lap
     }
     scene.current?.seek(driftDepth(elapsed))
   }
   useEffect(() => {
     if (!drifting) {
-      sleeping.current = false
       freeze(false)
       return
     }
@@ -642,7 +780,7 @@ export function Sanctuary() {
           },
           () => load(false),
         )
-        audio.current.level(music, surf, strings, shimmer)
+        audio.current.level(music * hush.current, surf * hush.current, strings * hush.current, shimmer * hush.current)
         if (scene.current) audio.current.sky(scene.current.sky)
         else {
           audio.current.light(night)
@@ -672,6 +810,8 @@ export function Sanctuary() {
       data-night={night}
       data-deep={diving}
       data-quiet={quiet}
+      data-sleep={sleep}
+      data-leaving={leaving}
     >
       <canvas
         hidden={still}
@@ -683,6 +823,7 @@ export function Sanctuary() {
         }
         onClick={() => setMix(false)}
       />
+      <div className="dusk" aria-hidden="true" />
       <div className="loader" role="status" aria-hidden={ready}>
         <Mark />
         <span>MindSpace</span>
@@ -779,7 +920,7 @@ export function Sanctuary() {
         <>
         {/* One question, five honest answers, on every screen. Each opens something
             already here; nothing chosen is stored, sent or used to guess a mood. */}
-        <div className="feelings" data-open={asking} data-dim={quiet} data-away={writing || !!help || atlas}>
+        <div className="feelings" data-open={asking} data-dim={quiet} data-away={writing || !!help || atlas || !!sleep || leaving}>
           <button
             className="askToggle"
             aria-expanded={asking}
@@ -828,22 +969,9 @@ export function Sanctuary() {
           >
             I feel low
           </button>
-          {!still && !paused && (
-            <button
-              className="feel"
-              title="Drift the sea at night"
-              onClick={() => {
-                if (hasStars && !night) moon(true)
-                sleeping.current = true
-                setMix(false)
-                drift(true)
-                hide(true)
-                if (sound) void voice.current?.say('help-sleep', true)
-              }}
-            >
-              I can't sleep
-            </button>
-          )}
+          <button className="feel" title="A slow wind-down on the night sea" onClick={beginSleep}>
+            I can't sleep
+          </button>
           {!still && !paused && (
             <button
               className="feel"
@@ -959,6 +1087,7 @@ export function Sanctuary() {
               </button>
             </div>
           )}
+          <button className="leave" onClick={beginGoodbye}>I'm done for now</button>
           <p className="phoneOrigin">These mountains were once a reef, under a warm sea.</p>
           <a className="creditsLink" href="./about.html">About MindSpace</a>
           <p className="ownership">© 2026 Anirudha Sonar · MindSpace. All rights reserved.</p>
@@ -1341,8 +1470,33 @@ export function Sanctuary() {
           </button>
         </dialog>
       )}
-      {spoken && !help && (
+      {spoken && !help && !sleep && !leaving && (
         <p className="spoken" aria-live="polite">{spoken}</p>
+      )}
+      {sleep > 0 && (
+        <>
+          <p className="sleepLine" aria-live="polite" key={spoken ?? ''}>{spoken}</p>
+          {sleep === 2 && (
+            <p className="sleepNote">
+              Still awake after a while? It's okay to get up, sit somewhere calm, and come back when you feel sleepy.
+            </p>
+          )}
+          <button className="stop" onClick={endSleep}>
+            ◻ Stop wind-down
+          </button>
+        </>
+      )}
+      {leaving && (
+        <div className="goodbye" role="region" aria-labelledby="goodbye-line">
+          <p id="goodbye-line">
+            Thank you for spending a little time by the sea. <em>Go gently.</em>
+          </p>
+          <div className="endWays">
+            <button ref={stay} onClick={endGoodbye}>
+              Stay a little longer
+            </button>
+          </div>
+        </div>
       )}
       {atlas && (
         <Chart support={support} active={zone} night={night} close={() => openAtlas(false)} select={navigate} />
