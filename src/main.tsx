@@ -1057,15 +1057,6 @@ export function Sanctuary() {
               }}
             />
           )}
-          <a className="way" href="./practices.html" aria-describedby="way-practices">
-            <img src={import.meta.env.BASE_URL + 'explore/practices.webp'} alt="" />
-            <span>
-              <b>
-                Calm practices <i aria-hidden="true">↗</i>
-              </b>
-              <small id="way-practices">Short, simple things to try, written plainly.</small>
-            </span>
-          </a>
           {paused && !still && <p>Resume motion to drift or glide.</p>}
           {!still && (
             <div className="settings">
