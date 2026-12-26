@@ -126,6 +126,23 @@ What the most-loved calm games share (Journey, Flower, Zen Koi, Kind Words, Unpa
 
 Decision: **Lead the shoal.** In the real sunlit reef, a small school of the real scanned fish follows your finger. Lone fish join as you pass, until hundreds swirl with you; when you rest, they circle you slowly. This combines Flower's gathering, the aquarium finding that more fish calm more, and steady visual attention, using only real assets.
 
+## 4c. Research: "I can't sleep" and saying goodbye (26 Dec 2026)
+
+Today "I can't sleep" turns the drift to moonlight and plays one short line. Then it runs forever at full brightness. A screen glowing all night in bed works against the visitor.
+
+What the evidence and the best apps say (no claims on the site):
+- **Picture a calm scene.** In a study of 41 people with insomnia, those asked to picture a calm, interesting scene fell asleep sooner and had fewer pre-sleep thoughts than those given no instructions. General distraction did not help the same way (Harvey & Payne, *Behaviour Research and Therapy*, 2002). The idea is that the scene fills enough of the mind that worries don't come back. https://data.zhenzhi.com/details/1/868961708
+- **Small, unrelated pictures.** Cognitive shuffling (serial diverse imagining) means picturing one simple thing after another without linking them. In a 2016 conference study it lowered pre-sleep arousal. The evidence is early, and the researcher has a commercial app. https://www.sfu.ca/~lpb/insomnia · https://en.wikipedia.org/wiki/Cognitive_shuffle
+- **A place, not a plot.** Headspace sleepcasts open with a short wind-down, then describe a place. They avoid a clear beginning, middle and end on purpose: people who can't sleep use a story's progress to count the time, which makes them anxious. https://help.headspace.com/hc/en-us/articles/360009450393-What-is-a-Sleepcast
+- **Calm's writers** put anything interesting at the start, then only wind down. They choose soft words ("hush", "drift") over sharp ones ("crack", "bolt"). Listeners often never reach the end. https://calm.com/blog/the-thinking-behind-sleep-stories
+- **Dim the screen.** Any bright light, even orange, lowers melatonin. Night mode alone shows little effect in studies, so lowering brightness matters more than changing colour (Consumer Reports; TU Eindhoven, 2022). https://www.tue.nl/en/news-and-events/news-overview/20-06-2022-this-is-how-your-phone-keeps-you-awake
+- **The NHS** says that if you're still awake after about 20 minutes, get up, sit somewhere comfortable, do something calm, and go back to bed when you feel sleepy. https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-fall-asleep-faster-and-sleep-better/
+- **Stopping cues.** Humane design gives a clear, kind ending and treats leaving as a success, not a loss. There are no "come back tomorrow" hooks. https://blog.logrocket.com/ux-design/humane-design-ux/
+
+Decision: **a short spoken wind-down that ends by itself.** It is about 3 minutes of slow, soft lines, using the same voice as the rest of the site. Each line gives one small, calm picture from the night sea in front of you (stars, a slow swell, moonlight on the water), with long pauses between. There's no story and no progress bar. As it goes, the scene slowly dims, though it never goes fully dark: moon and stars stay. The last line invites the visitor to put the phone down and close their eyes. The sea sound then fades out over about 10 minutes, and the screen settles to a very dim, still night. One quiet line about the NHS advice appears on screen: it's okay to get up for a while and come back when sleepy. Why this is best: picturing a calm scene has the strongest evidence of the options, our night sea already *is* that scene, and dimming plus a natural end stops the site from keeping anyone awake.
+
+Goodbye: a "Leave" choice (and the end of the sleep wind-down) shows one kind closing line on the scene, then a calm still. There's no tracking and no "come back" push.
+
 ## 5. Checklist for a new community website
 
 1. One sentence: who it helps and how, in under five minutes.
