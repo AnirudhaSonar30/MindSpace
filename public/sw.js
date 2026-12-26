@@ -1,4 +1,5 @@
-const root = '/MindSpace/'
+// The folder the site is served from: /MindSpace/ on GitHub Pages, / on its own domain.
+const root = new URL('./', self.location.href).pathname
 const prefix = 'mindspace-static-'
 const version = prefix + 'v1'
 

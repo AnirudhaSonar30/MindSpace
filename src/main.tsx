@@ -1501,9 +1501,9 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 createRoot(document.getElementById('root')!).render(<Sanctuary />)
 
 if (import.meta.env.PROD && !import.meta.env.DEV && !navigator.webdriver &&
-    import.meta.env.BASE_URL === '/MindSpace/' && 'serviceWorker' in navigator) {
-  const register = () => void navigator.serviceWorker.register('/MindSpace/sw.js', {
-    scope: '/MindSpace/',
+    'serviceWorker' in navigator) {
+  const register = () => void navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js', {
+    scope: import.meta.env.BASE_URL,
   }).catch(() => {}) // Private browsing may disable storage.
   if (document.readyState === 'complete') register()
   else window.addEventListener('load', register, { once: true })
