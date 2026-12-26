@@ -25,7 +25,7 @@ for (const name of ['sound', 'clock', 'daylight', 'motion', 'paper', 'stars', 'b
   if (name === 'budget') {
     await build({
       logLevel: 'error',
-      build: { rollupOptions: { input: ['index.html', 'practices.html', 'src/studio.html'] } },
+      build: { rollupOptions: { input: ['index.html', 'src/studio.html'] } },
     })
   }
   const file = name + '.mjs'
