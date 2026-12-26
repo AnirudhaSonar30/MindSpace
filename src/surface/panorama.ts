@@ -123,7 +123,13 @@ export async function panorama(renderer: THREE.WebGLRenderer, air: Record<string
         // Low mist at the foot of the range stays dim in the hour after sunset,
         // so the base never glows brighter than the sky above it; only moonlit
         // night mist is brighter than the air.
-        c.rgb=mix(c.rgb,air*mix(1.,1.5,night*night*(1.-glowHour())),mist);
+        vec3 low=air*mix(1.,1.5,night*night*(1.-glowHour()));
+        // Around sunset the mist takes the bright colour of the evening sky while the
+        // rock behind it is dark, so it shone as a band where land meets sea. In those
+        // hours it may veil the rock but never be much brighter than it.
+        float rock=dot(c.rgb,vec3(.3,.59,.11)),veil=dot(low,vec3(.3,.59,.11));
+        low*=mix(1.,min(1.,(rock*1.15+.01)/max(veil,1e-4)),twilight);
+        c.rgb=mix(c.rgb,low,mist);
         gl_FragColor=mirrored>.5?vec4(c.rgb*c.a,c.a):vec4(mix(calmHaze(view,skyColour(view,0.)),c.rgb,c.a),1.);
       }`,
   })
