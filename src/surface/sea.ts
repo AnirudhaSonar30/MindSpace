@@ -185,6 +185,10 @@ export function sea(air: Record<string, THREE.IUniform>, field: ReturnType<typeo
         // Excess slant path is zero at nadir and grows towards the horizon.
         // Far water under the coast mirrors the dark land, not the glow above it.
         vec3 air=calmHaze(-v,haze(-v))*mix(1.,.55,glowHour());
+        // The farthest strip of water can peek a pixel above the coast; lit by the
+        // haze it read as a line crawling along the shore (orange in the glow hours).
+        // It takes the darker of the haze and its own reflection, as real water would.
+        air=mix(air,min(air,above),reflection);
         float path=max(0.,dist-cameraPosition.y);
         float low=exp(-dist*fog)*(1.-.9*smoothstep(2500.,17000.,dist));
         if(flight>0.){
